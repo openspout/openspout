@@ -9,6 +9,15 @@ namespace OpenSpout\Common\Helper\Escaper;
  */
 final class XLSX implements EscaperInterface
 {
+    /**
+     * Noncharacters U+FFFE and U+FFFF are not allowed in XML, so they get the same
+     * _xHHHH_ escaping as control characters. Otherwise the file cannot be parsed.
+     */
+    private const array nonCharactersEscapingReverseMap = [
+        "\u{FFFE}" => '_xFFFE_',
+        "\u{FFFF}" => '_xFFFF_',
+    ];
+
     /** @var bool Whether the escaper has already been initialized */
     private bool $isAlreadyInitialized = false;
 
@@ -89,7 +98,7 @@ final class XLSX implements EscaperInterface
 
     /**
      * Builds the map containing control characters to be escaped
-     * mapped to their escaped values.
+     * mapped to their escaped values, as well as U+FFFE and U+FFFF.
      * "\t", "\r" and "\n" don't need to be escaped.
      *
      * NOTE: the logic has been adapted from the XlsxWriter library (BSD License)
@@ -112,7 +121,7 @@ final class XLSX implements EscaperInterface
             }
         }
 
-        return $controlCharactersEscapingMap;
+        return $controlCharactersEscapingMap + array_flip(self::nonCharactersEscapingReverseMap);
     }
 
     /**
@@ -130,7 +139,7 @@ final class XLSX implements EscaperInterface
      */
     private function escapeControlCharacters(string $string): string
     {
-        $escapedString = $this->escapeEscapeCharacter($string);
+        $escapedString = strtr($this->escapeEscapeCharacter($string), self::nonCharactersEscapingReverseMap);
 
         // if no control characters
         if (1 !== preg_match("/{$this->escapableControlCharactersPattern}/", $escapedString)) {
