@@ -47,6 +47,14 @@ final class DateFormatHelperTest extends TestCase
             ['h:mm\h AM/PM', 'g:i\h A'],
             ['h:mm "h" AM/PM', 'g:i \h A'],
             ['hh:mm "AM/PM"', 'H:i \A\M\/\P\M'],
+            // "aaa" and "aaaa" are the day of the week
+            ['aaa', 'D'],
+            ['aaaa', 'l'],
+            ['AAAA', 'l'],
+            ['[$-411]aaaa', 'l'],
+            ['yyyy/m/d\ \(aaa\)', 'Y/n/j (D)'],
+            ['m/d aaa h:mm AM/PM', 'n/j D g:i A'],
+            ['"aaa" aaa', '\a\a\a D'],
         ];
     }
 }
