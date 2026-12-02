@@ -606,6 +606,10 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
             $xml .= " paperSize=\"{$pageSetup->paperSize->value}\"";
         }
 
+        if (null !== $pageSetup->pageOrder) {
+            $xml .= " pageOrder=\"{$pageSetup->pageOrder->value}\"";
+        }
+
         if (null !== $pageSetup->fitToHeight) {
             $xml .= " fitToHeight=\"{$pageSetup->fitToHeight}\"";
         }
