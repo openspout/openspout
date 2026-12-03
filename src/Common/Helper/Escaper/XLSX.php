@@ -225,6 +225,11 @@ final readonly class XLSX implements EscaperInterface
      */
     private function unescapeControlCharacters(string $string): string
     {
+        // every pattern below contains "_x": nothing can match without it
+        if (!str_contains($string, '_x')) {
+            return $string;
+        }
+
         $unescapedString = $string;
 
         foreach (self::controlCharactersEscapingMap as $escapedCharValue => $charValue) {
@@ -244,6 +249,11 @@ final readonly class XLSX implements EscaperInterface
      */
     private function unescapeEscapeCharacter(string $string): string
     {
+        // the pattern below needs "_x005F"
+        if (!str_contains($string, '_x005F')) {
+            return $string;
+        }
+
         return preg_replace('/_x005F(_x[\dA-F]{4}_)/', '$1', $string);
     }
 }
