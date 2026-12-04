@@ -13,11 +13,18 @@ abstract class AbstractWriter implements WriterInterface
     /** @var resource Pointer to the file/stream we will write to */
     protected $filePointer;
 
+    /**
+     * @var bool should we keep $filePointer open on close() ?
+     *
+     * used to support writing to a stream that is user-managed
+     */
+    protected bool $userManagedFilePointer = false;
+
     /** @var string Content-Type value for the header - to be defined by child class */
     protected static string $headerContentType;
 
     /** @var string Path to the output file */
-    private string $outputFilePath;
+    private ?string $outputFilePath;
 
     /** @var bool Indicates whether the writer has been opened or not */
     private bool $isWriterOpened = false;
@@ -43,6 +50,20 @@ abstract class AbstractWriter implements WriterInterface
         }
         \assert(false !== $resource);
         $this->filePointer = $resource;
+
+        $this->openWriter();
+        $this->isWriterOpened = true;
+    }
+
+    final public function writeToStream($filePointer): void
+    {
+        if (!is_resource($filePointer)) {
+            throw new IOException("filePointer is not a resource");
+        }
+        $this->outputFilePath = null;
+
+        $this->filePointer = $filePointer;
+        $this->userManagedFilePointer = true;
 
         $this->openWriter();
         $this->isWriterOpened = true;
@@ -132,7 +153,9 @@ abstract class AbstractWriter implements WriterInterface
 
         $this->closeWriter();
 
-        fclose($this->filePointer);
+        if (!$this->userManagedFilePointer) {
+            fclose($this->filePointer);
+        }
 
         $this->isWriterOpened = false;
     }
