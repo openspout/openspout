@@ -126,6 +126,7 @@ final class SheetManager
 
     /**
      * Returns whether the given name is unique.
+     * As in Excel, names differing only by case are considered the same.
      *
      * @param Sheet $sheet The sheet whose future name is checked
      *
@@ -133,8 +134,10 @@ final class SheetManager
      */
     private function isNameUnique(string $name, Sheet $sheet): bool
     {
+        $lowercaseName = $this->stringHelper->getLowercaseString($name);
+
         foreach ($this->sheetsNameUsed as $sheetIndex => $sheetName) {
-            if ($sheetIndex !== $sheet->getIndex() && $sheetName === $name) {
+            if ($sheetIndex !== $sheet->getIndex() && $this->stringHelper->getLowercaseString($sheetName) === $lowercaseName) {
                 return false;
             }
         }

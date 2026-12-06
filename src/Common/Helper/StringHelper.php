@@ -77,4 +77,18 @@ final readonly class StringHelper
 
         return (false !== $position) ? $position : -1;
     }
+
+    /**
+     * Returns the given string with all its alphabetic characters converted to lowercase.
+     * It uses the multi-bytes function is available.
+     *
+     * @see strtolower
+     * @see mb_strtolower
+     */
+    public function getLowercaseString(string $string): string
+    {
+        return $this->hasMbstringSupport
+            ? mb_strtolower($string)
+            : strtolower($string); // @codeCoverageIgnore
+    }
 }
