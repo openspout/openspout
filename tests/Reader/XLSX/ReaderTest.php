@@ -652,6 +652,14 @@ final class ReaderTest extends TestCase
         self::assertSame($expectedRow, $allRows[0], 'Pronunciation data should be removed.');
     }
 
+    public function testReadShouldSkipPronunciationDataInInlineStrings(): void
+    {
+        $allRows = $this->getAllRowsForFile('sheet_with_pronunciation_in_inline_strings.xlsx');
+
+        $expectedRow = ['名前', '一二三四', '一二三四'];
+        self::assertSame($expectedRow, $allRows[0], 'Pronunciation data should be removed from inline strings.');
+    }
+
     #[DataProvider('provideOpenShouldThrowOnMalformedSharedStringsAndLeaveNoTempFilesCases')]
     public function testOpenShouldThrowOnMalformedSharedStringsAndLeaveNoTempFiles(CachingStrategyFactory $cachingStrategyFactory): void
     {
