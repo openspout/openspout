@@ -25,6 +25,7 @@ final class RowIterator implements RowIteratorInterface
     public const XML_NODE_ROW = 'table:table-row';
     public const XML_NODE_CELL = 'table:table-cell';
     public const MAX_COLUMNS_EXCEL = 16384;
+    public const MAX_ROWS_EXCEL = 1048576;
 
     /**
      * Definition of XML attribute used to parse data.
@@ -274,7 +275,13 @@ final class RowIterator implements RowIteratorInterface
 
         // If we are processing row N and the row is repeated M times,
         // then the next row to be processed will be row (N+M).
-        $this->nextRowIndexToBeProcessed += $this->numRowsRepeated;
+        // The "table:number-rows-repeated" attribute comes from the (untrusted) file, so:
+        //   - a row is always returned at least once: with M <= 0 the iterator would never read the next row;
+        //   - repetitions never go past MAX_ROWS_EXCEL: a tiny file could otherwise make us return
+        //     the same row billions of times (or overflow the integer row index).
+        // Rows actually present in the file are still all returned.
+        $numRowsLeftBeforeMax = self::MAX_ROWS_EXCEL - ($this->nextRowIndexToBeProcessed - 1);
+        $this->nextRowIndexToBeProcessed += max(1, min($this->numRowsRepeated, $numRowsLeftBeforeMax));
 
         // at this point, we have all the data we need for the row
         // so that we can populate the buffer
