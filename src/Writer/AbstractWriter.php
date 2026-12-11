@@ -22,6 +22,9 @@ abstract class AbstractWriter implements WriterInterface
     /** @var bool Indicates whether the writer has been opened or not */
     private bool $isWriterOpened = false;
 
+    /** @var bool Whether the stream was given by the user, who stays responsible for closing it */
+    private bool $isStreamUserManaged = false;
+
     /** @var 0|positive-int */
     private int $writtenRowCount = 0;
 
@@ -43,6 +46,33 @@ abstract class AbstractWriter implements WriterInterface
         }
         \assert(false !== $resource);
         $this->filePointer = $resource;
+        $this->isStreamUserManaged = false;
+
+        $this->openWriter();
+        $this->isWriterOpened = true;
+    }
+
+    /**
+     * Writes the data to the given stream: it is left open when the writer is closed,
+     * the caller stays responsible for closing it.
+     *
+     * @param resource $stream A writable stream
+     *
+     * @throws IOException If the given value is not a writable stream
+     */
+    final public function openToStream($stream): void
+    {
+        if (!\is_resource($stream) || 'stream' !== get_resource_type($stream)) {
+            throw new IOException('Unable to open stream: the given value is not an open stream');
+        }
+
+        $mode = stream_get_meta_data($stream)['mode'];
+        if (1 !== preg_match('/[waxc+]/', $mode)) {
+            throw new IOException("Unable to open stream: it is not writable (mode \"{$mode}\")");
+        }
+
+        $this->filePointer = $stream;
+        $this->isStreamUserManaged = true;
 
         $this->openWriter();
         $this->isWriterOpened = true;
@@ -60,6 +90,7 @@ abstract class AbstractWriter implements WriterInterface
         $resource = fopen('php://output', 'w');
         \assert(false !== $resource);
         $this->filePointer = $resource;
+        $this->isStreamUserManaged = false;
 
         // Clear any previous output (otherwise the generated file will be corrupted)
         // @see https://github.com/box/spout/issues/241
@@ -132,7 +163,9 @@ abstract class AbstractWriter implements WriterInterface
 
         $this->closeWriter();
 
-        fclose($this->filePointer);
+        if (!$this->isStreamUserManaged) {
+            fclose($this->filePointer);
+        }
 
         $this->isWriterOpened = false;
     }
