@@ -294,6 +294,24 @@ final class ReaderTest extends TestCase
         self::assertLessThan($expectedMaxMemoryUsage, memory_get_peak_usage(true), 'Entities should not be expanded and therefore consume all the memory.');
     }
 
+    public function testReadShouldCapNumberColumnsRepeatedToMaxColumns(): void
+    {
+        $startTime = microtime(true);
+
+        $allRows = $this->getAllRowsForFile('attack_number_columns_repeated.ods');
+
+        $duration = microtime(true) - $startTime;
+        self::assertLessThan(10, $duration, 'Repeated columns should be capped and therefore not take more than 10 seconds to be parsed.');
+
+        self::assertCount(2, $allRows);
+
+        // Last cell of the row repeated 2,000,000,000 times
+        self::assertSame(array_fill(0, RowIterator::MAX_COLUMNS_EXCEL, 'foo'), $allRows[0]);
+
+        // Cell in the middle of the row repeated 2,000,000,000 times: cells beyond the limit are dropped
+        self::assertSame(array_fill(0, RowIterator::MAX_COLUMNS_EXCEL, 'bar'), $allRows[1]);
+    }
+
     public function testReadShouldBeAbleToProcessEmptySheets(): void
     {
         $allRows = $this->getAllRowsForFile('sheet_with_no_cells.ods');

@@ -235,11 +235,7 @@ final class RowIterator implements RowIteratorInterface
 
         // process cell N only after having read cell N+1 (see below why)
         if ($this->hasAlreadyReadOneCellInCurrentRow) {
-            $cells = $this->currentlyProcessedRow->cells;
-            for ($i = 0; $i < $this->numColumnsRepeated; ++$i) {
-                $cells[] = $this->lastProcessedCell;
-            }
-            $this->currentlyProcessedRow = $this->currentlyProcessedRow->withCells($cells);
+            $this->appendLastProcessedCellToCurrentRow($this->numColumnsRepeated);
         }
 
         $this->hasAlreadyReadOneCellInCurrentRow = true;
@@ -273,11 +269,7 @@ final class RowIterator implements RowIteratorInterface
         // In Excel, the number of supported columns is 16384, but we don't want to return rows with
         // always 16384 cells.
         if (($numCellsInCurrentlyProcessedRow + $actualNumColumnsRepeated) !== self::MAX_COLUMNS_EXCEL) {
-            $cells = $this->currentlyProcessedRow->cells;
-            for ($i = 0; $i < $actualNumColumnsRepeated; ++$i) {
-                $cells[] = $this->lastProcessedCell;
-            }
-            $this->currentlyProcessedRow = $this->currentlyProcessedRow->withCells($cells);
+            $this->appendLastProcessedCellToCurrentRow($actualNumColumnsRepeated);
         }
 
         // If we are processing row N and the row is repeated M times,
@@ -287,6 +279,26 @@ final class RowIterator implements RowIteratorInterface
         // at this point, we have all the data we need for the row
         // so that we can populate the buffer
         return XMLProcessor::PROCESSING_STOP;
+    }
+
+    /**
+     * Appends the last processed cell to the current row as many times as requested,
+     * without ever letting the row grow beyond MAX_COLUMNS_EXCEL cells.
+     * The "table:number-columns-repeated" attribute comes from the (untrusted) file:
+     * without this cap, a tiny file could make us allocate billions of cells.
+     */
+    private function appendLastProcessedCellToCurrentRow(int $numTimes): void
+    {
+        $cells = $this->currentlyProcessedRow->cells;
+        $numTimes = min($numTimes, self::MAX_COLUMNS_EXCEL - \count($cells));
+        if ($numTimes <= 0) {
+            return;
+        }
+
+        for ($i = 0; $i < $numTimes; ++$i) {
+            $cells[] = $this->lastProcessedCell;
+        }
+        $this->currentlyProcessedRow = $this->currentlyProcessedRow->withCells($cells);
     }
 
     /**
