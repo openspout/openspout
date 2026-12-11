@@ -134,12 +134,12 @@ final readonly class Row
     /**
      * @param array<array-key, null|bool|DateInterval|DateTimeInterface|float|int|string|TextRun[]> $cellValues
      * @param int<0, 7>                                                                             $outlineLevel
-     * @param bool                                                                                  $escapeFormulas Write strings starting with "=" as StringCell instead of FormulaCell
+     * @param bool                                                                                  $detectFormulas Whether strings starting with "=" become a FormulaCell, see Cell::fromValue()
      */
-    public static function fromValues(array $cellValues, float $height = self::DEFAULT_HEIGHT, int $outlineLevel = self::DEFAULT_OUTLINE_LEVEL, bool $hidden = false, bool $collapsed = false, bool $escapeFormulas = false): self
+    public static function fromValues(array $cellValues, float $height = self::DEFAULT_HEIGHT, int $outlineLevel = self::DEFAULT_OUTLINE_LEVEL, bool $hidden = false, bool $collapsed = false, bool $detectFormulas = true): self
     {
-        $cells = array_map(static function (array|bool|DateInterval|DateTimeInterface|float|int|string|null $cellValue) use ($escapeFormulas): Cell {
-            return Cell::fromValue($cellValue, escapeFormulas: $escapeFormulas);
+        $cells = array_map(static function (array|bool|DateInterval|DateTimeInterface|float|int|string|null $cellValue) use ($detectFormulas): Cell {
+            return Cell::fromValue($cellValue, detectFormulas: $detectFormulas);
         }, $cellValues);
 
         return new self(array_values($cells), $height, $outlineLevel, $hidden, $collapsed);
@@ -149,12 +149,12 @@ final readonly class Row
      * @param array<array-key, null|bool|DateInterval|DateTimeInterface|float|int|string|TextRun[]> $cellValues
      * @param array<array-key, Style>                                                               $columnStyles
      * @param int<0, 7>                                                                             $outlineLevel
-     * @param bool                                                                                  $escapeFormulas Write strings starting with "=" as StringCell instead of FormulaCell
+     * @param bool                                                                                  $detectFormulas Whether strings starting with "=" become a FormulaCell, see Cell::fromValue()
      */
-    public static function fromValuesWithStyles(array $cellValues, array $columnStyles, float $height = self::DEFAULT_HEIGHT, int $outlineLevel = self::DEFAULT_OUTLINE_LEVEL, bool $hidden = false, bool $collapsed = false, bool $escapeFormulas = false): self
+    public static function fromValuesWithStyles(array $cellValues, array $columnStyles, float $height = self::DEFAULT_HEIGHT, int $outlineLevel = self::DEFAULT_OUTLINE_LEVEL, bool $hidden = false, bool $collapsed = false, bool $detectFormulas = true): self
     {
-        $cells = array_map(static function (array|bool|DateInterval|DateTimeInterface|float|int|string|null $cellValue, int|string $key) use ($columnStyles, $escapeFormulas): Cell {
-            return Cell::fromValue($cellValue, $columnStyles[$key] ?? null, escapeFormulas: $escapeFormulas);
+        $cells = array_map(static function (array|bool|DateInterval|DateTimeInterface|float|int|string|null $cellValue, int|string $key) use ($columnStyles, $detectFormulas): Cell {
+            return Cell::fromValue($cellValue, $columnStyles[$key] ?? null, detectFormulas: $detectFormulas);
         }, $cellValues, array_keys($cellValues));
 
         return new self($cells, $height, $outlineLevel, $hidden, $collapsed);
@@ -163,12 +163,12 @@ final readonly class Row
     /**
      * @param array<array-key, null|bool|DateInterval|DateTimeInterface|float|int|string|TextRun[]> $cellValues
      * @param int<0, 7>                                                                             $outlineLevel
-     * @param bool                                                                                  $escapeFormulas Write strings starting with "=" as StringCell instead of FormulaCell
+     * @param bool                                                                                  $detectFormulas Whether strings starting with "=" become a FormulaCell, see Cell::fromValue()
      */
-    public static function fromValuesWithStyle(array $cellValues, Style $cellStyle, float $height = self::DEFAULT_HEIGHT, int $outlineLevel = self::DEFAULT_OUTLINE_LEVEL, bool $hidden = false, bool $collapsed = false, bool $escapeFormulas = false): self
+    public static function fromValuesWithStyle(array $cellValues, Style $cellStyle, float $height = self::DEFAULT_HEIGHT, int $outlineLevel = self::DEFAULT_OUTLINE_LEVEL, bool $hidden = false, bool $collapsed = false, bool $detectFormulas = true): self
     {
-        $cells = array_map(static function (array|bool|DateInterval|DateTimeInterface|float|int|string|null $cellValue) use ($cellStyle, $escapeFormulas): Cell {
-            return Cell::fromValue($cellValue, $cellStyle, escapeFormulas: $escapeFormulas);
+        $cells = array_map(static function (array|bool|DateInterval|DateTimeInterface|float|int|string|null $cellValue) use ($cellStyle, $detectFormulas): Cell {
+            return Cell::fromValue($cellValue, $cellStyle, detectFormulas: $detectFormulas);
         }, $cellValues);
 
         return new self(array_values($cells), $height, $outlineLevel, $hidden, $collapsed);
