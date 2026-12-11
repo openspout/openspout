@@ -28,6 +28,7 @@ use OpenSpout\Writer\Exception\WriterNotOpenedException;
 use OpenSpout\Writer\XLSX\Manager\WorkbookManager;
 use OpenSpout\Writer\XLSX\Options\HeaderFooter;
 use OpenSpout\Writer\XLSX\Options\PageMargin;
+use OpenSpout\Writer\XLSX\Options\PageOrder;
 use OpenSpout\Writer\XLSX\Options\PageOrientation;
 use OpenSpout\Writer\XLSX\Options\PageSetup;
 use OpenSpout\Writer\XLSX\Options\PaperSize;
@@ -1219,6 +1220,30 @@ final class WriterTest extends TestCase
         self::assertNotFalse($xmlContents);
         self::assertStringContainsString('<sheetPr><pageSetUpPr fitToPage="true"/></sheetPr>', $xmlContents);
         self::assertStringContainsString('<pageSetup orientation="landscape" paperSize="9" fitToHeight="1"/>', $xmlContents);
+    }
+
+    public function testAddPageOrder(): void
+    {
+        $fileName = 'test_page_order.xlsx';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+        $options = new Options(
+            tempFolder: (new TestUsingResource())->getTempFolderPath(),
+            pageSetup: new PageSetup(
+                PageOrientation::LANDSCAPE,
+                PaperSize::A4,
+                pageOrder: PageOrder::OVER_THEN_DOWN,
+            ),
+        );
+
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+        $writer->addRow(Row::fromValues(['something', 'else']));
+        $writer->close();
+
+        $xmlContents = file_get_contents('zip://'.$resourcePath.'#xl/worksheets/sheet1.xml');
+
+        self::assertNotFalse($xmlContents);
+        self::assertStringContainsString('<pageSetup orientation="landscape" paperSize="9" pageOrder="overThenDown"/>', $xmlContents);
     }
 
     public function testAddAutoFilterShouldWriteCorrectSheetPr(): void
