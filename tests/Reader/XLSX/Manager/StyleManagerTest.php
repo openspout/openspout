@@ -134,6 +134,8 @@ final class StyleManagerTest extends TestCase
             ['[$-409]mmmmm\-yy;@', true],
             ['m/d/yyyy;@', true],
             ['[$-409]m/d/yy\--h:mm;@', true],
+            // "e" is the year in the era
+            ['e', true],
             // "aaa" and "aaaa" are the day of the week
             ['aaa', true],
             ['aaaa;@', true],
