@@ -40,12 +40,14 @@ abstract readonly class Cell
 
     /**
      * @param null|bool|DateInterval|DateTimeInterface|float|int|string|TextRun[] $value
+     * @param bool                                                                $detectFormulas Whether strings starting with "=" become a FormulaCell: disable it for untrusted data
      */
     final public static function fromValue(
         array|bool|DateInterval|DateTimeInterface|float|int|string|null $value,
         ?Style $style = null,
         ?Comment $comment = null,
         Hyperlink|string|null $hyperlinkUrl = null,
+        bool $detectFormulas = true,
     ): self {
         if (\is_array($value)) {
             return new TextRunCell($value, $style, $comment);
@@ -65,7 +67,7 @@ abstract readonly class Cell
         if ($value instanceof DateInterval) {
             return new DateIntervalCell($value, $style, $comment);
         }
-        if (isset($value[0]) && '=' === $value[0]) {
+        if ($detectFormulas && isset($value[0]) && '=' === $value[0]) {
             return new FormulaCell($value, null, $style, $comment);
         }
 

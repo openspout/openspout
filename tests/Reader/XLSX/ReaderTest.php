@@ -505,6 +505,34 @@ final class ReaderTest extends TestCase
         self::assertSame($expectedRows, $allRows);
     }
 
+    public function testReadShouldSupportDayOfTheWeekDateFormats(): void
+    {
+        // make sure dates are always created with the same timezone
+        date_default_timezone_set('UTC');
+
+        $allRows = $this->getAllRowsForFile('sheet_with_weekday_date_formats.xlsx');
+
+        $date = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', '2024-01-15 00:00:00');
+        $expectedRows = [
+            // "aaa", "aaaa", "yyyy/m/d\ \(aaa\)", "[$-411]aaaa", "0.00"
+            [$date, $date, $date, $date, 45306],
+        ];
+        self::assertEquals($expectedRows, $allRows);
+    }
+
+    public function testReadShouldFormatDayOfTheWeekDateFormatsIfSpecified(): void
+    {
+        $allRows = $this->getAllRowsForFile('sheet_with_weekday_date_formats.xlsx', [
+            'SHOULD_FORMAT_DATES' => true,
+        ]);
+
+        $expectedRows = [
+            // "aaa", "aaaa", "yyyy/m/d\ \(aaa\)", "[$-411]aaaa", "0.00"
+            ['Mon', 'Monday', '2024/1/15 (Mon)', 'Monday', 45306],
+        ];
+        self::assertSame($expectedRows, $allRows);
+    }
+
     public function testReadShouldKeepEmptyCellsAtTheEndIfNoDimensionsButSpansSpecified(): void
     {
         $allRows = $this->getAllRowsForFile('sheet_without_dimensions_but_spans_and_empty_cells.xlsx');
