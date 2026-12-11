@@ -450,11 +450,11 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
                         (int) $validation_display->showInputMessage,
                         (int) $validation_display->showErrorMessage,
                         $validation_display->errorStyle->value,
-                        null !== $validation_display->promptTitle ? ' promptTitle="'.htmlspecialchars($validation_display->promptTitle, ENT_XML1).'"' : '',
-                        null !== $validation_display->prompt ? ' prompt="'.htmlspecialchars($validation_display->prompt, ENT_XML1).'"' : '',
-                        null !== $validation_display->errorTitle ? ' errorTitle="'.htmlspecialchars($validation_display->errorTitle, ENT_XML1).'"' : '',
-                        null !== $validation_display->error ? ' error="'.htmlspecialchars($validation_display->error, ENT_XML1).'"' : '',
-                        htmlspecialchars($sqref, ENT_XML1),
+                        null !== $validation_display->promptTitle ? ' promptTitle="'.self::escapeAttributeValue($validation_display->promptTitle).'"' : '',
+                        null !== $validation_display->prompt ? ' prompt="'.self::escapeAttributeValue($validation_display->prompt).'"' : '',
+                        null !== $validation_display->errorTitle ? ' errorTitle="'.self::escapeAttributeValue($validation_display->errorTitle).'"' : '',
+                        null !== $validation_display->error ? ' error="'.self::escapeAttributeValue($validation_display->error).'"' : '',
+                        self::escapeAttributeValue($sqref),
                         $serialized->formula1,
                         null !== $serialized->formula2 ? '<formula2>'.$serialized->formula2.'</formula2>' : '',
                     );
@@ -1028,5 +1028,18 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
         \assert(false !== $sourceHandle);
         stream_copy_to_stream($sourceHandle, $targetResource);
         fclose($sourceHandle);
+    }
+
+    /**
+     * Escapes a value to be written between the double quotes of an XML attribute.
+     * Line breaks and tabs are written as character references: otherwise the
+     * XML parser turns them into spaces. Characters not allowed in XML become U+FFFD.
+     */
+    private static function escapeAttributeValue(string $value): string
+    {
+        return strtr(
+            htmlspecialchars($value, ENT_XML1 | ENT_QUOTES | ENT_DISALLOWED | ENT_SUBSTITUTE, 'UTF-8'),
+            ["\n" => '&#10;', "\r" => '&#13;', "\t" => '&#9;'],
+        );
     }
 }

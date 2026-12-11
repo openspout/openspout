@@ -20,6 +20,7 @@ use OpenSpout\Common\Entity\Style\TextRunVerticalStyle;
 use OpenSpout\Common\Exception\InvalidArgumentException;
 use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Reader\Wrapper\XMLReader;
+use OpenSpout\Reader\XLSX\Reader;
 use OpenSpout\TestUsingResource;
 use OpenSpout\Writer\AutoFilter;
 use OpenSpout\Writer\Common\Entity\Sheet;
@@ -1700,6 +1701,68 @@ final class WriterTest extends TestCase
         self::assertStringContainsString('errorTitle="Invalid value"', $xmlContents);
 
         self::assertGreaterThan(strpos($xmlContents, '<mergeCells'), strpos($xmlContents, '<dataValidations'));
+    }
+
+    public function testDataValidationTextsAreEscaped(): void
+    {
+        $fileName = 'test_data_validation_texts_are_escaped.xlsx';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+        $options = new Options(tempFolder: (new TestUsingResource())->getTempFolderPath());
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+        $writer->addRow(Row::fromValues(['Answer', 'Size']));
+
+        $options->addValidation(
+            topLeftColumn: 0,
+            topLeftRow: 2,
+            bottomRightColumn: 0,
+            bottomRightRow: 10,
+            rule: new WholeNumberValidationRule(ValidationOperator::Between, 0, 100),
+            validation_display: new ValidationDisplay(
+                promptTitle: 'Say "yes"',
+                prompt: "Type \"yes\" or 'no' & <press>\nEnter\r\n\tthen Tab",
+                errorTitle: "bell\x07 invalid \xFF",
+                error: 'It\'s not "yes"',
+            ),
+        );
+        $options->addValidation(
+            topLeftColumn: 1,
+            topLeftRow: 2,
+            bottomRightColumn: 1,
+            bottomRightRow: 10,
+            rule: new ListValidationRule(['12" pipe', 'small']),
+        );
+
+        $writer->close();
+
+        $xmlContents = file_get_contents('zip://'.$resourcePath.'#xl/worksheets/sheet1.xml');
+        self::assertNotFalse($xmlContents);
+
+        $dom = new DOMDocument();
+        self::assertTrue($dom->loadXML($xmlContents), 'The sheet must be valid XML');
+        $dataValidations = $dom->getElementsByTagName('dataValidation');
+        self::assertCount(2, $dataValidations);
+
+        $dataValidation = $dataValidations->item(0);
+        self::assertNotNull($dataValidation);
+        self::assertSame('Say "yes"', $dataValidation->getAttribute('promptTitle'));
+        self::assertSame("Type \"yes\" or 'no' & <press>\nEnter\r\n\tthen Tab", $dataValidation->getAttribute('prompt'));
+        self::assertSame("bell\u{FFFD} invalid \u{FFFD}", $dataValidation->getAttribute('errorTitle'));
+        self::assertSame('It\'s not "yes"', $dataValidation->getAttribute('error'));
+
+        $listDataValidation = $dataValidations->item(1);
+        self::assertNotNull($listDataValidation);
+        self::assertSame('"12"" pipe,small"', $listDataValidation->textContent);
+
+        $reader = new Reader();
+        $reader->open($resourcePath);
+        foreach ($reader->getSheetIterator() as $sheet) {
+            self::assertSame([['Answer', 'Size']], array_map(
+                static fn (Row $row): array => $row->toArray(),
+                iterator_to_array($sheet->getRowIterator(), false),
+            ));
+        }
+        $reader->close();
     }
 
     public function testDataValidationsOnSeparateSheets(): void
