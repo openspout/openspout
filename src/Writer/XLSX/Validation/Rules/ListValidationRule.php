@@ -54,7 +54,8 @@ final readonly class ListValidationRule implements DataValidationRuleInterface
             type: $this->getValidationRuleType()->value,
             operator: null,
             formula1: '"'.implode(',', array_map(
-                static fn (string $o) => htmlspecialchars($o, ENT_XML1),
+                // in a formula, a double quote inside a string is written twice
+                static fn (string $o) => htmlspecialchars(str_replace('"', '""', $o), ENT_XML1 | ENT_DISALLOWED | ENT_SUBSTITUTE, 'UTF-8'),
                 $this->value,
             )).'"',
         );
