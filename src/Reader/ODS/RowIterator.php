@@ -235,9 +235,7 @@ final class RowIterator implements RowIteratorInterface
 
         // process cell N only after having read cell N+1 (see below why)
         if ($this->hasAlreadyReadOneCellInCurrentRow) {
-            for ($i = 0; $i < $this->numColumnsRepeated; ++$i) {
-                $this->currentlyProcessedRow->addCell($this->lastProcessedCell);
-            }
+            $this->appendLastProcessedCellToCurrentRow($this->numColumnsRepeated);
         }
 
         $this->hasAlreadyReadOneCellInCurrentRow = true;
@@ -271,9 +269,7 @@ final class RowIterator implements RowIteratorInterface
         // In Excel, the number of supported columns is 16384, but we don't want to returns rows with
         // always 16384 cells.
         if (($numCellsInCurrentlyProcessedRow + $actualNumColumnsRepeated) !== self::MAX_COLUMNS_EXCEL) {
-            for ($i = 0; $i < $actualNumColumnsRepeated; ++$i) {
-                $this->currentlyProcessedRow->addCell($this->lastProcessedCell);
-            }
+            $this->appendLastProcessedCellToCurrentRow($actualNumColumnsRepeated);
         }
 
         // If we are processing row N and the row is repeated M times,
@@ -283,6 +279,21 @@ final class RowIterator implements RowIteratorInterface
         // at this point, we have all the data we need for the row
         // so that we can populate the buffer
         return XMLProcessor::PROCESSING_STOP;
+    }
+
+    /**
+     * Appends the last processed cell to the current row as many times as requested,
+     * without ever letting the row grow beyond MAX_COLUMNS_EXCEL cells.
+     * The "table:number-columns-repeated" attribute comes from the (untrusted) file:
+     * without this cap, a tiny file could make us allocate billions of cells.
+     */
+    private function appendLastProcessedCellToCurrentRow(int $numTimes): void
+    {
+        $numTimes = min($numTimes, self::MAX_COLUMNS_EXCEL - \count($this->currentlyProcessedRow->getCells()));
+
+        for ($i = 0; $i < $numTimes; ++$i) {
+            $this->currentlyProcessedRow->addCell($this->lastProcessedCell);
+        }
     }
 
     /**
