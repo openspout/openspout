@@ -51,6 +51,6 @@ final class CellHelper
      */
     public static function formatNumber(float|int $number): string
     {
-        return \is_float($number) && is_finite($number) ? json_encode($number, JSON_THROW_ON_ERROR) : (string) $number;
+        return \is_float($number) ? \sprintf('%.*H', -1, $number) : (string) $number;
     }
 }

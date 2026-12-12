@@ -44,7 +44,7 @@ final class CellHelperTest extends TestCase
             'float with more than 14 digits' => [1234567890123.45, '1234567890123.45'],
             'float greater than 14 digits' => [1234567890123456.0, '1234567890123456'],
             'float that cannot be written with 15 digits' => [0.1 + 0.2, '0.30000000000000004'],
-            'float with exponent' => [1.5e100, '1.5e+100'],
+            'float with exponent' => [1.5e100, '1.5E+100'],
             'infinite float' => [INF, 'INF'],
         ];
     }
