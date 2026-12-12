@@ -55,6 +55,12 @@ final class DateFormatHelperTest extends TestCase
             ['yyyy/m/d\ \(aaa\)', 'Y/n/j (D)'],
             ['m/d aaa h:mm AM/PM', 'n/j D g:i A'],
             ['"aaa" aaa', '\a\a\a D'],
+            // A lowercase "am/pm" shows a lowercase "am" or "pm"
+            ['h:mm am/pm', 'g:i a'],
+            ['hh:mm:ss am/pm', 'h:i:s a'],
+            ['[$-409]h:mm am/pm;@', 'g:i a'],
+            ['h:mm "AM/PM" am/pm', 'g:i \A\M\/\P\M a'],
+            ['m/d aaa h:mm am/pm', 'n/j D g:i a'],
         ];
     }
 }
