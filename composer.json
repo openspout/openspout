@@ -41,7 +41,7 @@
         "ext-openssl": "*",
         "ext-zlib": "*",
         "friendsofphp/php-cs-fixer": "^3.95.33",
-        "infection/infection": "^0.35.15",
+        "infection/infection": "^0.35.16",
         "phpbench/phpbench": "^1.7.1",
         "phpstan/phpstan": "^2.4.0",
         "phpstan/phpstan-phpunit": "^2.1.11",
