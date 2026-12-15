@@ -207,7 +207,8 @@ final readonly class XLSX implements EscaperInterface
      */
     private function escapeEscapeCharacter(string $string): string
     {
-        return preg_replace('/_(x[\dA-F]{4})_/', '_x005F_$1_', $string);
+        // The last underscore can also start the next escape, as in _x0041_x0007_.
+        return preg_replace('/_(?=x[0-9A-Fa-f]{4}_)/', '_x005F_', $string);
     }
 
     /**
@@ -254,6 +255,6 @@ final readonly class XLSX implements EscaperInterface
             return $string;
         }
 
-        return preg_replace('/_x005F(_x[\dA-F]{4}_)/', '$1', $string);
+        return preg_replace('/_x005F(_x[0-9A-Fa-f]{4})(?=_)/', '$1', $string);
     }
 }
