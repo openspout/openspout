@@ -15,9 +15,8 @@ final readonly class XLSX implements EscaperInterface
     private const string escapableControlCharactersPattern
         = '[\x00-\x08'
         // skipping "\t" (0x9) and "\n" (0xA)
-        .'\x0B-\x0C'
-        // skipping "\r" (0xD)
-        .'\x0E-\x1F]'
+        // "\r" (0xD) is escaped: a literal carriage return in the XML is read back as "\n"
+        .'\x0B-\x1F]'
     ;
 
     /**
@@ -35,6 +34,7 @@ final readonly class XLSX implements EscaperInterface
         '_x0008_' => "\x08",
         '_x000B_' => "\x0B",
         '_x000C_' => "\x0C",
+        '_x000D_' => "\x0D",
         '_x000E_' => "\x0E",
         '_x000F_' => "\x0F",
         '_x0010_' => "\x10",
@@ -72,6 +72,7 @@ final readonly class XLSX implements EscaperInterface
         "\x08" => '_x0008_',
         "\x0B" => '_x000B_',
         "\x0C" => '_x000C_',
+        "\x0D" => '_x000D_',
         "\x0E" => '_x000E_',
         "\x0F" => '_x000F_',
         "\x10" => '_x0010_',
@@ -144,7 +145,7 @@ final readonly class XLSX implements EscaperInterface
     /*
      * Builds the map containing control characters to be escaped
      * mapped to their escaped values.
-     * "\t", "\r" and "\n" don't need to be escaped.
+     * "\t" and "\n" do not need to be escaped.
      *
      * NOTE: the logic has been adapted from the XlsxWriter library (BSD License)
      *

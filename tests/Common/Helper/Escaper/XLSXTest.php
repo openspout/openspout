@@ -27,7 +27,8 @@ final class XLSXTest extends TestCase
             ['test', 'test'],
             ['adam\'s "car"', 'adam\'s &quot;car&quot;'],
             ["\n", "\n"],
-            ["\r", "\r"],
+            ["\r", '_x000D_'],
+            ["a\r\nb", 'a_x000D_'."\n".'b'],
             ["\t", "\t"],
             [\chr(0), '_x0000_'],
             [\chr(4), '_x0004_'],
@@ -38,6 +39,7 @@ final class XLSXTest extends TestCase
             ["a\u{FFFE}b", 'a_xFFFE_b'],
             ["\u{FFFF}", '_xFFFF_'],
             ['_xFFFE_', '_x005F_xFFFE_'],
+            ['_x000D_', '_x005F_x000D_'],
         ];
     }
 
@@ -56,7 +58,9 @@ final class XLSXTest extends TestCase
             ['test', 'test'],
             ['adam&#039;s &quot;car&quot;', 'adam&#039;s &quot;car&quot;'],
             ["\n", "\n"],
-            ["\r", "\r"],
+            ['_x000D_', "\r"],
+            ['a_x000D_'."\n".'b', "a\r\nb"],
+            ['_x005F_x000D_', '_x000D_'],
             ["\t", "\t"],
             ['_x0000_', \chr(0)],
             ['_x0004_', \chr(4)],
