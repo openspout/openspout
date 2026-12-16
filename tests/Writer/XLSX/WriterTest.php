@@ -27,6 +27,7 @@ use OpenSpout\Writer\Common\Entity\Sheet;
 use OpenSpout\Writer\Common\Helper\ImageHelperTrait;
 use OpenSpout\Writer\Exception\WriterNotOpenedException;
 use OpenSpout\Writer\XLSX\Manager\WorkbookManager;
+use OpenSpout\Writer\XLSX\Manager\WorksheetManager;
 use OpenSpout\Writer\XLSX\Options\HeaderFooter;
 use OpenSpout\Writer\XLSX\Options\PageMargin;
 use OpenSpout\Writer\XLSX\Options\PageOrder;
@@ -41,6 +42,7 @@ use OpenSpout\Writer\XLSX\Validation\Rules\ListValidationRule;
 use OpenSpout\Writer\XLSX\Validation\Rules\WholeNumberValidationRule;
 use OpenSpout\Writer\XLSX\Validation\ValidationDisplay;
 use OpenSpout\Writer\XLSX\Validation\ValidationOperator;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use ReflectionHelper;
 use ZipArchive;
@@ -454,6 +456,67 @@ final class WriterTest extends TestCase
         $this->writeToXLSXFile([$row], $fileName);
 
         $this->assertInlineDataWasWrittenToSheet($fileName, 1, 't="e"><v>#DIV/0</v>');
+    }
+
+    #[DataProvider('provideAddRowShouldWriteTheComputedValueOfAFormulaCases')]
+    public function testAddRowShouldWriteTheComputedValueOfAFormula(
+        bool|DateInterval|DateTimeImmutable|float|int|string|null $computedValue,
+        string $expectedCellXml
+    ): void {
+        $fileName = 'test_add_row_should_write_the_computed_value_of_a_formula.xlsx';
+
+        $this->writeToXLSXFile([new Row([new Cell\FormulaCell('=B1+1', $computedValue)])], $fileName);
+
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, $expectedCellXml);
+    }
+
+    public static function provideAddRowShouldWriteTheComputedValueOfAFormulaCases(): iterable
+    {
+        yield 'no computed value' => [null, '<c r="A1" s="0"><f>B1+1</f></c>'];
+
+        yield 'integer' => [3, '<c r="A1" s="0"><f>B1+1</f><v>3</v></c>'];
+
+        yield 'float' => [10.25, '<c r="A1" s="0"><f>B1+1</f><v>10.25</v></c>'];
+
+        yield 'infinite float' => [INF, '<c r="A1" s="0"><f>B1+1</f></c>'];
+
+        yield 'not a number' => [NAN, '<c r="A1" s="0"><f>B1+1</f></c>'];
+
+        yield 'true' => [true, '<c r="A1" s="0" t="b"><f>B1+1</f><v>1</v></c>'];
+
+        yield 'false' => [false, '<c r="A1" s="0" t="b"><f>B1+1</f><v>0</v></c>'];
+
+        yield 'string' => ['a & b', '<c r="A1" s="0" t="str"><f>B1+1</f><v>a &amp; b</v></c>'];
+
+        yield 'string longer than a cell can hold' => [
+            str_repeat('é', WorksheetManager::MAX_CHARACTERS_PER_CELL).'xyz',
+            '<c r="A1" s="0" t="str"><f>B1+1</f><v>'.str_repeat('é', WorksheetManager::MAX_CHARACTERS_PER_CELL).'</v></c>',
+        ];
+
+        yield 'date' => [new DateTimeImmutable('2020-03-04 06:00:00', new DateTimeZone('UTC')), '<c r="A1" s="0"><f>B1+1</f><v>43894.25</v></c>'];
+
+        yield 'interval' => [new DateInterval('PT6H'), '<c r="A1" s="0"><f>B1+1</f><v>0.25</v></c>'];
+    }
+
+    public function testComputedValueOfAFormulaIsReadBack(): void
+    {
+        $fileName = 'test_computed_value_of_a_formula_is_read_back.xlsx';
+
+        $this->writeToXLSXFile([new Row([new Cell\FormulaCell('=B1+1', 3)])], $fileName);
+
+        $reader = new Reader();
+        $reader->open((new TestUsingResource())->getGeneratedResourcePath($fileName));
+        $cell = null;
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $cell = $row->cells[0];
+            }
+        }
+        $reader->close();
+
+        self::assertInstanceOf(Cell\FormulaCell::class, $cell);
+        self::assertSame('=B1+1', $cell->getValue());
+        self::assertEquals(3, $cell->getComputedValue());
     }
 
     public function testAddRowShouldWriteGivenDataToTheCorrectSheet(): void
