@@ -577,6 +577,54 @@ final class WriterTest extends TestCase
         $this->assertInlineDataWasWrittenToSheet($fileName, 1, 'control _x0015_ character');
     }
 
+    public function testAddRowShouldEscapeCarriageReturnsInInlineStrings(): void
+    {
+        $fileName = 'test_add_row_should_escape_carriage_returns_inline.xlsx';
+        $dataRows = [
+            Row::fromValues(["a\rb", "c\r\nd"]),
+        ];
+
+        $this->writeToXLSXFile($dataRows, $fileName, true);
+
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, 'a_x000D_b');
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, "c_x000D_\nd");
+    }
+
+    public function testAddRowShouldEscapeCarriageReturnsInSharedStrings(): void
+    {
+        $fileName = 'test_add_row_should_escape_carriage_returns_shared.xlsx';
+        $dataRows = [
+            Row::fromValues(["a\rb", "c\r\nd"]),
+        ];
+
+        $this->writeToXLSXFile($dataRows, $fileName, false);
+
+        $this->assertSharedStringWasWritten($fileName, 'a_x000D_b');
+        $this->assertSharedStringWasWritten($fileName, "c_x000D_\nd");
+    }
+
+    public function testCarriageReturnsSurviveWritingAndReading(): void
+    {
+        $values = ["a\rb", "c\r\nd", "e\nf", '_x000D_'];
+
+        foreach ([true, false] as $shouldUseInlineStrings) {
+            $fileName = 'test_carriage_returns_survive_'.($shouldUseInlineStrings ? 'inline' : 'shared').'.xlsx';
+            $this->writeToXLSXFile([Row::fromValues($values)], $fileName, $shouldUseInlineStrings);
+
+            $reader = new Reader();
+            $reader->open((new TestUsingResource())->getGeneratedResourcePath($fileName));
+            $rows = [];
+            foreach ($reader->getSheetIterator() as $sheet) {
+                foreach ($sheet->getRowIterator() as $row) {
+                    $rows[] = $row->toArray();
+                }
+            }
+            $reader->close();
+
+            self::assertSame([$values], $rows);
+        }
+    }
+
     public function testAddRowShouldEscapeXmlNonCharacters(): void
     {
         $fileName = 'test_add_row_should_escape_xml_non_characters.xlsx';
