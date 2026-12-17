@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace OpenSpout\Writer\XLSX\Manager;
 
+use DateInterval;
+use DateTimeImmutable;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Exception\InvalidArgumentException;
@@ -186,7 +188,7 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
         } elseif ($cell instanceof Cell\NumericCell) {
             $cellXML .= '><v>'.$cell->getValue().'</v></c>';
         } elseif ($cell instanceof Cell\FormulaCell) {
-            $cellXML .= '><f>'.$this->stringsEscaper->escape(substr($cell->getValue(), 1)).'</f></c>';
+            $cellXML .= $this->getCellXMLFragmentForFormula($cell);
         } elseif ($cell instanceof Cell\DateTimeCell) {
             $cellXML .= '><v>'.DateHelper::toExcel($cell->getValue()).'</v></c>';
         } elseif ($cell instanceof Cell\DateIntervalCell) {
@@ -209,6 +211,36 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
         }
 
         return $cellXML;
+    }
+
+    /**
+     * Returns the XML fragment for a formula cell. The computed value, when given, is written
+     * as the cached result, so viewers that don't recalculate formulas still show it.
+     */
+    private function getCellXMLFragmentForFormula(Cell\FormulaCell $cell): string
+    {
+        $formulaXML = '<f>'.$this->stringsEscaper->escape(substr($cell->getValue(), 1)).'</f>';
+        $computedValue = $cell->getComputedValue();
+
+        if (\is_int($computedValue) || (\is_float($computedValue) && is_finite($computedValue))) {
+            return '>'.$formulaXML.'<v>'.$computedValue.'</v></c>';
+        }
+        if (\is_bool($computedValue)) {
+            return ' t="b">'.$formulaXML.'<v>'.(int) $computedValue.'</v></c>';
+        }
+        if (\is_string($computedValue)) {
+            $computedValue = mb_substr($computedValue, 0, self::MAX_CHARACTERS_PER_CELL, 'UTF-8');
+
+            return ' t="str">'.$formulaXML.'<v>'.$this->stringsEscaper->escape($computedValue).'</v></c>';
+        }
+        if ($computedValue instanceof DateTimeImmutable) {
+            return '>'.$formulaXML.'<v>'.DateHelper::toExcel($computedValue).'</v></c>';
+        }
+        if ($computedValue instanceof DateInterval) {
+            return '>'.$formulaXML.'<v>'.DateIntervalHelper::toExcel($computedValue).'</v></c>';
+        }
+
+        return '>'.$formulaXML.'</c>';
     }
 
     /**
