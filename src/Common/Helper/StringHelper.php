@@ -82,12 +82,17 @@ final readonly class StringHelper
      * Returns whether the two given strings are equal, ignoring the case of their letters.
      * It uses the multi-bytes function if available, and a Unicode case-insensitive regular expression otherwise,
      * so that non-ASCII letters such as "Ä" and "ä" are also considered equal.
+     * Strings that are not valid UTF-8 are only equal when they are identical.
      *
      * @see mb_strtolower
      * @see preg_match
      */
     public function isEqualIgnoringCase(string $first, string $second): bool
     {
+        if ($first === $second || 1 !== preg_match('//u', $first) || 1 !== preg_match('//u', $second)) {
+            return $first === $second;
+        }
+
         return $this->hasMbstringSupport
             ? mb_strtolower($first) === mb_strtolower($second)
             : 1 === preg_match('/\A'.preg_quote($first, '/').'\z/iu', $second);

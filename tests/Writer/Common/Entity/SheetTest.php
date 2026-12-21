@@ -124,6 +124,39 @@ final class SheetTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideMbstringSupport')]
+    public function testSetSheetNameShouldThrowWhenInvalidUtf8NameIsAlreadyUsed(bool $hasMbstringSupport): void
+    {
+        $sheetManager = new SheetManager(new StringHelper($hasMbstringSupport));
+        $sheet = new Sheet(0, 'workbookId1', $sheetManager);
+        $sheet->setName("Name \xFF");
+
+        $this->expectException(InvalidSheetNameException::class);
+
+        $sheet = new Sheet(1, 'workbookId1', $sheetManager);
+        $sheet->setName("Name \xFF");
+    }
+
+    #[DataProvider('provideMbstringSupport')]
+    public function testSetSheetNameShouldNotThrowForDifferentInvalidUtf8Names(bool $hasMbstringSupport): void
+    {
+        $sheetManager = new SheetManager(new StringHelper($hasMbstringSupport));
+        $sheet = new Sheet(0, 'workbookId1', $sheetManager);
+        $sheet->setName("Name \xFF");
+        $sheet = new Sheet(1, 'workbookId1', $sheetManager);
+        $sheet->setName("Name \xFE");
+
+        self::assertSame("Name \xFE", $sheet->getName());
+    }
+
+    public static function provideMbstringSupport(): iterable
+    {
+        return [
+            'with mbstring' => [true],
+            'without mbstring' => [false],
+        ];
+    }
+
     public function testSetSheetNameShouldNotThrowWhenChangingTheCaseOfTheCurrentName(): void
     {
         $sheet = $this->createSheet(0, 'workbookId1');
