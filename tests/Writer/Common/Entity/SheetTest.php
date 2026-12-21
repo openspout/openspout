@@ -124,7 +124,7 @@ final class SheetTest extends TestCase
         ];
     }
 
-    #[DataProvider('provideMbstringSupport')]
+    #[DataProvider('provideMbstringSupportCases')]
     public function testSetSheetNameShouldThrowWhenInvalidUtf8NameIsAlreadyUsed(bool $hasMbstringSupport): void
     {
         $sheetManager = new SheetManager(new StringHelper($hasMbstringSupport));
@@ -137,7 +137,7 @@ final class SheetTest extends TestCase
         $sheet->setName("Name \xFF");
     }
 
-    #[DataProvider('provideMbstringSupport')]
+    #[DataProvider('provideMbstringSupportCases')]
     public function testSetSheetNameShouldNotThrowForDifferentInvalidUtf8Names(bool $hasMbstringSupport): void
     {
         $sheetManager = new SheetManager(new StringHelper($hasMbstringSupport));
@@ -149,7 +149,7 @@ final class SheetTest extends TestCase
         self::assertSame("Name \xFE", $sheet->getName());
     }
 
-    public static function provideMbstringSupport(): iterable
+    public static function provideMbstringSupportCases(): iterable
     {
         return [
             'with mbstring' => [true],
