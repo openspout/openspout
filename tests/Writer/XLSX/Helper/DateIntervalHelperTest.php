@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Writer\XLSX\Helper;
 
 use DateInterval;
+use DateTimeImmutable;
+use DateTimeZone;
 use OpenSpout\Writer\XLSX\Helper\DateIntervalHelper;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -42,7 +44,19 @@ final class DateIntervalHelperTest extends TestCase
             [DateInterval::createFromDateString('2 seconds'), 2 / 24 / 60 / 60],
             [new DateInterval('PT12H30M0S'), 0.5 + 30 / 24 / 60],
             [self::invert(new DateInterval('PT12H0M0S')), -0.5],
+            'February from diff()' => [self::diff('2025-02-01', '2025-03-01'), 28],
+            'March from diff()' => [self::diff('2025-03-01', '2025-04-01'), 31],
+            'leap year from diff()' => [self::diff('2024-01-01', '2025-01-01'), 366],
+            'days and time from diff()' => [self::diff('2025-02-01 00:00', '2025-03-02 12:00'), 29.5],
+            'negative from diff()' => [self::diff('2025-03-01', '2025-02-01'), -28],
         ];
+    }
+
+    private static function diff(string $start, string $end): DateInterval
+    {
+        $utc = new DateTimeZone('UTC');
+
+        return (new DateTimeImmutable($start, $utc))->diff(new DateTimeImmutable($end, $utc));
     }
 
     private static function invert(DateInterval $interval): DateInterval

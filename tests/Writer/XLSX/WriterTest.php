@@ -496,6 +496,11 @@ final class WriterTest extends TestCase
         yield 'date' => [new DateTimeImmutable('2020-03-04 06:00:00', new DateTimeZone('UTC')), '<c r="A1" s="0"><f>B1+1</f><v>43894.25</v></c>'];
 
         yield 'interval' => [new DateInterval('PT6H'), '<c r="A1" s="0"><f>B1+1</f><v>0.25</v></c>'];
+
+        yield 'interval from diff()' => [
+            (new DateTimeImmutable('2025-02-01', new DateTimeZone('UTC')))->diff(new DateTimeImmutable('2025-03-01', new DateTimeZone('UTC'))),
+            '<c r="A1" s="0"><f>B1+1</f><v>28</v></c>',
+        ];
     }
 
     public function testComputedValueOfAFormulaIsReadBack(): void
@@ -1592,6 +1597,17 @@ final class WriterTest extends TestCase
         self::assertTrue($xml->loadXML($xmlContents), 'Sheet is valid XML');
 
         self::assertStringContainsString('<v>1.5</v>', $xmlContents, '36 hours are 1.5 days');
+    }
+
+    public function testDateIntervalFromDiffIsWrittenWithItsExactNumberOfDays(): void
+    {
+        $fileName = 'test_date_interval_from_diff.xlsx';
+        $utc = new DateTimeZone('UTC');
+        $interval = (new DateTimeImmutable('2025-03-01', $utc))->diff(new DateTimeImmutable('2025-04-01', $utc));
+
+        $this->writeToXLSXFile([new Row([new Cell\DateIntervalCell($interval, null)])], $fileName);
+
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, '<v>31</v>');
     }
 
     public function testAddSheetProtection(): void
