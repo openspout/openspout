@@ -134,10 +134,8 @@ final class SheetManager
      */
     private function isNameUnique(string $name, Sheet $sheet): bool
     {
-        $lowercaseName = $this->stringHelper->getLowercaseString($name);
-
         foreach ($this->sheetsNameUsed as $sheetIndex => $sheetName) {
-            if ($sheetIndex !== $sheet->getIndex() && $this->stringHelper->getLowercaseString($sheetName) === $lowercaseName) {
+            if ($sheetIndex !== $sheet->getIndex() && $this->stringHelper->isEqualIgnoringCase($sheetName, $name)) {
                 return false;
             }
         }

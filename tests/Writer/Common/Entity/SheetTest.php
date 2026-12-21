@@ -102,6 +102,19 @@ final class SheetTest extends TestCase
         $sheet->setName($customSheetName);
     }
 
+    #[DataProvider('provideSetSheetNameShouldThrowWhenNameIsAlreadyUsedWithDifferentCaseCases')]
+    public function testSetSheetNameShouldThrowWhenNameIsAlreadyUsedWithDifferentCaseWithoutMbstring(string $usedSheetName, string $customSheetName): void
+    {
+        $sheetManager = new SheetManager(new StringHelper(false));
+        $sheet = new Sheet(0, 'workbookId1', $sheetManager);
+        $sheet->setName($usedSheetName);
+
+        $this->expectException(InvalidSheetNameException::class);
+
+        $sheet = new Sheet(1, 'workbookId1', $sheetManager);
+        $sheet->setName($customSheetName);
+    }
+
     public static function provideSetSheetNameShouldThrowWhenNameIsAlreadyUsedWithDifferentCaseCases(): iterable
     {
         return [
