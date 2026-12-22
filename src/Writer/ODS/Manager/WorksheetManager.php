@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace OpenSpout\Writer\ODS\Manager;
 
-use DateTimeImmutable;
-use DateTimeInterface;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Exception\InvalidArgumentException;
@@ -196,9 +194,10 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
             $data .= '<text:p>'.$cellValue.'</text:p>';
             $data .= '</table:table-cell>';
         } elseif ($cell instanceof Cell\DateTimeCell) {
-            $datevalue = substr((new DateTimeImmutable('@'.$cell->getValue()->getTimestamp()))->format(DateTimeInterface::W3C), 0, -6);
-            $data .= ' office:value-type="date" calcext:value-type="date" office:date-value="'.$datevalue.'Z">';
-            $data .= '<text:p>'.$datevalue.'Z</text:p>';
+            // spreadsheet applications ignore time zones: write the date and time as they are, like the XLSX writer does
+            $datevalue = $cell->getValue()->format('Y-m-d\TH:i:s');
+            $data .= ' office:value-type="date" calcext:value-type="date" office:date-value="'.$datevalue.'">';
+            $data .= '<text:p>'.$datevalue.'</text:p>';
             $data .= '</table:table-cell>';
         } elseif ($cell instanceof Cell\DateIntervalCell) {
             // workaround for missing DateInterval::format('c'), see https://stackoverflow.com/a/61088115/53538
