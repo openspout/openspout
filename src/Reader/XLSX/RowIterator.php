@@ -35,6 +35,8 @@ final class RowIterator implements RowIteratorInterface
     public const XML_ATTRIBUTE_ROW_INDEX = 'r';
     public const XML_ATTRIBUTE_CELL_INDEX = 'r';
 
+    public const MAX_COLUMNS_EXCEL = 16384;
+
     /** @var string Path of the XLSX file being read */
     private readonly string $filePath;
 
@@ -314,7 +316,10 @@ final class RowIterator implements RowIteratorInterface
         $spans = $xmlReader->getAttribute(self::XML_ATTRIBUTE_SPANS); // returns '1:5' for instance
         if (0 === $this->numColumns && null !== $spans && '' !== $spans) {
             [, $numberOfColumnsForRow] = explode(':', $spans);
-            $numberOfColumnsForRow = (int) $numberOfColumnsForRow;
+
+            // The "spans" attribute comes from the (untrusted) file: without this cap,
+            // a tiny file could make us allocate billions of cells.
+            $numberOfColumnsForRow = max(0, min((int) $numberOfColumnsForRow, self::MAX_COLUMNS_EXCEL));
         }
 
         $this->currentlyProcessedCells = array_fill(0, $numberOfColumnsForRow, Cell::fromValue(''));

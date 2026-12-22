@@ -761,6 +761,24 @@ final class ReaderTest extends TestCase
         self::assertLessThan($expectedMaxMemoryUsage, memory_get_peak_usage(true), 'Entities should not be expanded and therefore consume all the memory.');
     }
 
+    public function testReadShouldCapSpansToMaxColumns(): void
+    {
+        $allRows = $this->getAllRowsForFile('attack_spans.xlsx');
+
+        self::assertCount(3, $allRows);
+
+        // Row with spans="1:2000000000"
+        $expectedRow = array_fill(0, RowIterator::MAX_COLUMNS_EXCEL, '');
+        $expectedRow[0] = 'foo';
+        self::assertSame($expectedRow, $allRows[0]);
+
+        // Row with spans="1:-5"
+        self::assertSame(['bar'], $allRows[1]);
+
+        // Row with regular spans
+        self::assertSame(['baz', '', ''], $allRows[2]);
+    }
+
     public function testReadShouldBeAbleToProcessEmptySheets(): void
     {
         $allRows = $this->getAllRowsForFile('sheet_with_no_cells.xlsx');
