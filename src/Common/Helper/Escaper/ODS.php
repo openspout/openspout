@@ -24,7 +24,7 @@ final readonly class ODS implements EscaperInterface
          *
          * @see https://github.com/box/spout/issues/329
          */
-        return htmlspecialchars($string, ENT_QUOTES | ENT_DISALLOWED, 'UTF-8');
+        return htmlspecialchars($string, ENT_QUOTES | ENT_DISALLOWED | ENT_XML1, 'UTF-8');
     }
 
     /**
