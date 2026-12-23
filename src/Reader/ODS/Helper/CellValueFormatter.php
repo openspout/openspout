@@ -81,16 +81,18 @@ final readonly class CellValueFormatter
      *
      * @see http://docs.oasis-open.org/office/v1.2/os/OpenDocument-v1.2-os-part1.html#refTable13
      *
+     * @param int $numRepeatedSpacesLeft Number of repeated spaces the row can still expand to, updated accordingly
+     *
      * @return bool|DateInterval|DateTimeImmutable|float|int|string The value associated with the cell, empty string if cell's type is void/undefined
      *
      * @throws InvalidValueException If the node value is not valid
      */
-    public function extractAndFormatNodeValue(DOMElement $node): bool|DateInterval|DateTimeImmutable|float|int|string
+    public function extractAndFormatNodeValue(DOMElement $node, int &$numRepeatedSpacesLeft): bool|DateInterval|DateTimeImmutable|float|int|string
     {
         $cellType = $node->getAttribute(self::XML_ATTRIBUTE_TYPE);
 
         return match ($cellType) {
-            self::CELL_TYPE_STRING => $this->formatStringCellValue($node),
+            self::CELL_TYPE_STRING => $this->formatStringCellValue($node, $numRepeatedSpacesLeft),
             self::CELL_TYPE_FLOAT => $this->formatFloatCellValue($node),
             self::CELL_TYPE_BOOLEAN => $this->formatBooleanCellValue($node),
             self::CELL_TYPE_DATE => $this->formatDateCellValue($node),
@@ -104,15 +106,16 @@ final readonly class CellValueFormatter
     /**
      * Returns the cell String value.
      *
+     * @param int $numRepeatedSpacesLeft Number of repeated spaces the row can still expand to, updated accordingly
+     *
      * @return string The value associated with the cell
      */
-    private function formatStringCellValue(DOMElement $node): string
+    private function formatStringCellValue(DOMElement $node, int &$numRepeatedSpacesLeft): string
     {
         $pNodeValues = [];
-        $pNodes = $node->getElementsByTagName(self::XML_NODE_P);
 
-        foreach ($pNodes as $pNode) {
-            $pNodeValues[] = $this->extractTextValueFromNode($pNode);
+        foreach ($this->getParagraphs($node) as $pNode) {
+            $pNodeValues[] = $this->extractTextValueFromNode($pNode, $numRepeatedSpacesLeft);
         }
 
         $escapedCellValue = implode("\n", $pNodeValues);
@@ -160,7 +163,7 @@ final readonly class CellValueFormatter
 
         if ($this->shouldFormatDates) {
             // The date is already formatted in the "p" tag
-            $nodeWithValueAlreadyFormatted = $node->getElementsByTagName(self::XML_NODE_P)->item(0);
+            $nodeWithValueAlreadyFormatted = $this->getParagraphs($node)[0];
             $cellValue = $nodeWithValueAlreadyFormatted->nodeValue;
         } else {
             // otherwise, get it from the "date-value" attribute
@@ -192,7 +195,7 @@ final readonly class CellValueFormatter
 
         if ($this->shouldFormatDates) {
             // The date is already formatted in the "p" tag
-            $nodeWithValueAlreadyFormatted = $node->getElementsByTagName(self::XML_NODE_P)->item(0);
+            $nodeWithValueAlreadyFormatted = $this->getParagraphs($node)[0];
             $cellValue = $nodeWithValueAlreadyFormatted->nodeValue;
         } else {
             // otherwise, get it from the "time-value" attribute
@@ -232,7 +235,33 @@ final readonly class CellValueFormatter
         return $this->formatFloatCellValue($node);
     }
 
-    private function extractTextValueFromNode(DOMNode $pNode): string
+    /**
+     * Returns the "p" nodes with the text of the cell.
+     * The cell can also contain a comment or a drawing, and their "p" nodes are not a part of its value:
+     * <table:table-cell office:value-type="string">
+     *   <office:annotation><text:p>The comment</text:p></office:annotation>
+     *   <text:p>The value</text:p>
+     * </table:table-cell>.
+     *
+     * @return list<DOMElement>
+     */
+    private function getParagraphs(DOMElement $node): array
+    {
+        $paragraphs = [];
+
+        foreach ($node->childNodes as $childNode) {
+            if ($childNode instanceof DOMElement && self::XML_NODE_P === $childNode->localName) {
+                $paragraphs[] = $childNode;
+            }
+        }
+
+        return $paragraphs;
+    }
+
+    /**
+     * @param int $numRepeatedSpacesLeft Number of repeated spaces the row can still expand to, updated accordingly
+     */
+    private function extractTextValueFromNode(DOMNode $pNode, int &$numRepeatedSpacesLeft): string
     {
         $textValue = '';
 
@@ -240,9 +269,9 @@ final readonly class CellValueFormatter
             if ($childNode instanceof DOMText) {
                 $textValue .= $childNode->nodeValue;
             } elseif ($this->isWhitespaceNode($childNode->nodeName) && $childNode instanceof DOMElement) {
-                $textValue .= $this->transformWhitespaceNode($childNode);
+                $textValue .= $this->transformWhitespaceNode($childNode, $numRepeatedSpacesLeft);
             } elseif (self::XML_NODE_TEXT_A === $childNode->nodeName || self::XML_NODE_TEXT_SPAN === $childNode->nodeName) {
-                $textValue .= $this->extractTextValueFromNode($childNode);
+                $textValue .= $this->extractTextValueFromNode($childNode, $numRepeatedSpacesLeft);
             }
         }
 
@@ -270,15 +299,26 @@ final readonly class CellValueFormatter
      *
      * @see https://docs.oasis-open.org/office/v1.2/os/OpenDocument-v1.2-os-part1.html#__RefHeading__1415200_253892949
      *
-     * @param DOMElement $node The XML node representing a whitespace
+     * @param DOMElement $node                  The XML node representing a whitespace
+     * @param int        $numRepeatedSpacesLeft Number of repeated spaces the row can still expand to, updated accordingly
      *
      * @return string The corresponding whitespace value
      */
-    private function transformWhitespaceNode(DOMElement $node): string
+    private function transformWhitespaceNode(DOMElement $node, int &$numRepeatedSpacesLeft): string
     {
-        $countAttribute = $node->getAttribute(self::XML_ATTRIBUTE_C); // only defined for "<text:s>"
-        $numWhitespaces = '' !== $countAttribute ? (int) $countAttribute : 1;
+        $whitespace = self::WHITESPACE_XML_NODES[$node->nodeName];
+        $countAttribute = $node->getAttribute(self::XML_ATTRIBUTE_C);
 
-        return str_repeat(self::WHITESPACE_XML_NODES[$node->nodeName], $numWhitespaces);
+        // The count is only defined for "<text:s>"
+        if (self::XML_NODE_TEXT_S !== $node->nodeName || '' === $countAttribute) {
+            return $whitespace;
+        }
+
+        // The count comes from the file and can't be trusted: a tiny file could otherwise exhaust the memory.
+        // The limit is shared by the whole row, as a row can contain any number of "<text:s>" nodes.
+        $numSpaces = max(0, min((int) $countAttribute, $numRepeatedSpacesLeft));
+        $numRepeatedSpacesLeft -= $numSpaces;
+
+        return str_repeat($whitespace, $numSpaces);
     }
 }
