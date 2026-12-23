@@ -113,9 +113,8 @@ final readonly class CellValueFormatter
     private function formatStringCellValue(DOMElement $node, int &$numRepeatedSpacesLeft): string
     {
         $pNodeValues = [];
-        $pNodes = $node->getElementsByTagName(self::XML_NODE_P);
 
-        foreach ($pNodes as $pNode) {
+        foreach ($this->getParagraphs($node) as $pNode) {
             $pNodeValues[] = $this->extractTextValueFromNode($pNode, $numRepeatedSpacesLeft);
         }
 
@@ -164,7 +163,7 @@ final readonly class CellValueFormatter
 
         if ($this->shouldFormatDates) {
             // The date is already formatted in the "p" tag
-            $nodeWithValueAlreadyFormatted = $node->getElementsByTagName(self::XML_NODE_P)->item(0);
+            $nodeWithValueAlreadyFormatted = $this->getParagraphs($node)[0];
             $cellValue = $nodeWithValueAlreadyFormatted->nodeValue;
         } else {
             // otherwise, get it from the "date-value" attribute
@@ -196,7 +195,7 @@ final readonly class CellValueFormatter
 
         if ($this->shouldFormatDates) {
             // The date is already formatted in the "p" tag
-            $nodeWithValueAlreadyFormatted = $node->getElementsByTagName(self::XML_NODE_P)->item(0);
+            $nodeWithValueAlreadyFormatted = $this->getParagraphs($node)[0];
             $cellValue = $nodeWithValueAlreadyFormatted->nodeValue;
         } else {
             // otherwise, get it from the "time-value" attribute
@@ -234,6 +233,29 @@ final readonly class CellValueFormatter
     {
         // percentages are formatted like floats
         return $this->formatFloatCellValue($node);
+    }
+
+    /**
+     * Returns the "p" nodes with the text of the cell.
+     * The cell can also contain a comment or a drawing, and their "p" nodes are not a part of its value:
+     * <table:table-cell office:value-type="string">
+     *   <office:annotation><text:p>The comment</text:p></office:annotation>
+     *   <text:p>The value</text:p>
+     * </table:table-cell>.
+     *
+     * @return list<DOMElement>
+     */
+    private function getParagraphs(DOMElement $node): array
+    {
+        $paragraphs = [];
+
+        foreach ($node->childNodes as $childNode) {
+            if ($childNode instanceof DOMElement && self::XML_NODE_P === $childNode->localName) {
+                $paragraphs[] = $childNode;
+            }
+        }
+
+        return $paragraphs;
     }
 
     /**
