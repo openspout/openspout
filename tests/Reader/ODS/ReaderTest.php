@@ -294,6 +294,83 @@ final class ReaderTest extends TestCase
         self::assertLessThan($expectedMaxMemoryUsage, memory_get_peak_usage(true), 'Entities should not be expanded and therefore consume all the memory.');
     }
 
+    public function testReadShouldCapNumberColumnsRepeatedToMaxColumns(): void
+    {
+        $startTime = microtime(true);
+
+        $allRows = $this->getAllRowsForFile('attack_number_columns_repeated.ods');
+
+        $duration = microtime(true) - $startTime;
+        self::assertLessThan(10, $duration, 'Repeated columns should be capped and therefore not take more than 10 seconds to be parsed.');
+
+        self::assertCount(2, $allRows);
+
+        // Last cell of the row repeated 2,000,000,000 times
+        self::assertSame(array_fill(0, RowIterator::MAX_COLUMNS_EXCEL, 'foo'), $allRows[0]);
+
+        // Cell in the middle of the row repeated 2,000,000,000 times: cells beyond the limit are dropped
+        self::assertSame(array_fill(0, RowIterator::MAX_COLUMNS_EXCEL, 'bar'), $allRows[1]);
+    }
+
+    public function testReadShouldCapRepeatedSpacesPerRow(): void
+    {
+        $allRows = $this->getAllRowsForFile('attack_text_s_count.ods');
+
+        $maxSpaces = RowIterator::MAX_REPEATED_SPACES_PER_ROW;
+        self::assertSame([
+            // A single huge count
+            ['a'.str_repeat(' ', $maxSpaces).'b'],
+            // The limit is shared by all the nodes of a cell, nested ones and other paragraphs included
+            [str_repeat(' ', 30000)."\n".str_repeat(' ', $maxSpaces - 30000).'b'],
+            // The count is ignored on tabs and line breaks
+            ["a\tb\nc"],
+            // A negative count is treated as 0
+            ['ab'],
+            // The limit is shared by all the cells of a row, spaces without a count are always kept
+            [str_repeat(' ', 20000), str_repeat(' ', $maxSpaces - 20000), 'a b'],
+            // The limit starts over for each row
+            ['a   b c', 'd  e'],
+        ], $allRows);
+    }
+
+    public function testReadShouldCapNumberRowsRepeatedToMaxRows(): void
+    {
+        $startTime = microtime(true);
+        // Safety net so that a regression makes the test fail instead of iterating without end
+        $maxRowsToRead = RowIterator::MAX_ROWS_EXCEL + 10;
+
+        $reader = new Reader();
+        $reader->open(TestUsingResource::getResourcePath('attack_number_rows_repeated.ods'));
+
+        $readSheets = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            $numRows = 0;
+            $values = [];
+            foreach ($sheet->getRowIterator() as $row) {
+                ++$numRows;
+                $value = $row->toArray()[0];
+                if ($value !== end($values)) {
+                    $values[] = $value;
+                }
+                if ($numRows >= $maxRowsToRead) {
+                    break;
+                }
+            }
+            $readSheets[$sheet->getName()] = ['numRows' => $numRows, 'values' => $values];
+        }
+        $reader->close();
+
+        $duration = microtime(true) - $startTime;
+        self::assertLessThan(10, $duration, 'Repeated rows should be capped and therefore not take more than 10 seconds to be read.');
+
+        self::assertSame([
+            // "foo" is repeated up to the max number of rows, "bar" is a row actually present in the file
+            'Huge' => ['numRows' => RowIterator::MAX_ROWS_EXCEL + 1, 'values' => ['foo', 'bar']],
+            // A zero or negative number of repetitions is treated as 1
+            'ZeroOrNegative' => ['numRows' => 3, 'values' => ['a', 'b', 'c']],
+        ], $readSheets);
+    }
+
     public function testReadShouldBeAbleToProcessEmptySheets(): void
     {
         $allRows = $this->getAllRowsForFile('sheet_with_no_cells.ods');

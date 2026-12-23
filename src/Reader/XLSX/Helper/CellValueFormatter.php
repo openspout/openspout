@@ -35,6 +35,8 @@ final readonly class CellValueFormatter
     public const XML_NODE_VALUE = 'v';
     public const XML_NODE_INLINE_STRING_VALUE = 't';
     public const XML_NODE_FORMULA = 'f';
+    public const XML_NODE_INLINE_STRING = 'is';
+    public const XML_NODE_RICH_TEXT_RUN = 'r';
 
     /**
      * Definition of XML attributes used to parse data.
@@ -142,7 +144,18 @@ final readonly class CellValueFormatter
 
         $cellValue = '';
         for ($i = 0; $i < $tNodes->count(); ++$i) {
-            $nodeValue = $tNodes->item($i)->nodeValue;
+            $tNode = $tNodes->item($i);
+
+            // only the <t> nodes of <is> or of a rich text run <r> hold the value:
+            // the ones of the pronunciation (<rPh>) must be skipped, as done for shared strings
+            $parentNode = $tNode->parentNode;
+            \assert(null !== $parentNode);
+            $parentTagName = $parentNode->localName;
+            if (self::XML_NODE_INLINE_STRING !== $parentTagName && self::XML_NODE_RICH_TEXT_RUN !== $parentTagName) {
+                continue;
+            }
+
+            $nodeValue = $tNode->nodeValue;
             \assert(null !== $nodeValue);
             $cellValue .= $this->escaper->unescape($nodeValue);
         }

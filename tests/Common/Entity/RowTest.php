@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OpenSpout\Common\Entity;
 
+use Closure;
 use InvalidArgumentException;
 use OpenSpout\Common\Entity\Style\Style;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -175,5 +176,47 @@ final class RowTest extends TestCase
     {
         self::expectException(InvalidArgumentException::class);
         new Row([1 => Cell::fromValue('foo'), 0 => Cell::fromValue('bar')]);
+    }
+
+    /**
+     * @param Closure(list<int|string>, array<string, bool>): Row $factory
+     */
+    #[DataProvider('provideFormulaDetectionCanBeDisabledInRowFactoriesCases')]
+    public function testFormulaDetectionCanBeDisabledInRowFactories(Closure $factory, ?Style $expectedStyle): void
+    {
+        $values = ['=SUM(A1:A2)', 'text', 42];
+
+        $row = $factory($values, []);
+        self::assertInstanceOf(Cell\FormulaCell::class, $row->cells[0]);
+
+        $row = $factory($values, ['detectFormulas' => false]);
+        self::assertInstanceOf(Cell\StringCell::class, $row->cells[0]);
+        self::assertSame('=SUM(A1:A2)', $row->cells[0]->getValue());
+        self::assertSame($expectedStyle, $row->cells[0]->style);
+        self::assertInstanceOf(Cell\StringCell::class, $row->cells[1]);
+        self::assertInstanceOf(Cell\NumericCell::class, $row->cells[2]);
+    }
+
+    /**
+     * @return iterable<string, array{Closure(list<int|string>, array<string, bool>): Row, ?Style}>
+     */
+    public static function provideFormulaDetectionCanBeDisabledInRowFactoriesCases(): iterable
+    {
+        yield 'fromValues' => [
+            static fn (array $values, array $options): Row => Row::fromValues($values, ...$options),
+            null,
+        ];
+
+        $style = new Style(fontBold: true);
+
+        yield 'fromValuesWithStyle' => [
+            static fn (array $values, array $options): Row => Row::fromValuesWithStyle($values, $style, ...$options),
+            $style,
+        ];
+
+        yield 'fromValuesWithStyles' => [
+            static fn (array $values, array $options): Row => Row::fromValuesWithStyles($values, [$style], ...$options),
+            $style,
+        ];
     }
 }

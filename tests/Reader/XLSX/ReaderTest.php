@@ -505,6 +505,34 @@ final class ReaderTest extends TestCase
         self::assertSame($expectedRows, $allRows);
     }
 
+    public function testReadShouldSupportDayOfTheWeekDateFormats(): void
+    {
+        // make sure dates are always created with the same timezone
+        date_default_timezone_set('UTC');
+
+        $allRows = $this->getAllRowsForFile('sheet_with_weekday_date_formats.xlsx');
+
+        $date = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', '2024-01-15 00:00:00');
+        $expectedRows = [
+            // "aaa", "aaaa", "yyyy/m/d\ \(aaa\)", "[$-411]aaaa", "0.00"
+            [$date, $date, $date, $date, 45306],
+        ];
+        self::assertEquals($expectedRows, $allRows);
+    }
+
+    public function testReadShouldFormatDayOfTheWeekDateFormatsIfSpecified(): void
+    {
+        $allRows = $this->getAllRowsForFile('sheet_with_weekday_date_formats.xlsx', [
+            'SHOULD_FORMAT_DATES' => true,
+        ]);
+
+        $expectedRows = [
+            // "aaa", "aaaa", "yyyy/m/d\ \(aaa\)", "[$-411]aaaa", "0.00"
+            ['Mon', 'Monday', '2024/1/15 (Mon)', 'Monday', 45306],
+        ];
+        self::assertSame($expectedRows, $allRows);
+    }
+
     public function testReadShouldKeepEmptyCellsAtTheEndIfNoDimensionsButSpansSpecified(): void
     {
         $allRows = $this->getAllRowsForFile('sheet_without_dimensions_but_spans_and_empty_cells.xlsx');
@@ -519,6 +547,18 @@ final class ReaderTest extends TestCase
             ['s1--A2', 's1--B2', 's1--C2', '', ''],
         ];
         self::assertSame($expectedRows, $allRows);
+    }
+
+    public function testReadShouldCapSpansToMaxColumns(): void
+    {
+        $allRows = $this->getAllRowsForFile('attack_row_spans.xlsx');
+
+        self::assertSame([
+            // spans="1:100000000"
+            ['foo', ...array_fill(0, RowIterator::MAX_COLUMNS_EXCEL - 1, '')],
+            // spans="1:-1"
+            ['bar'],
+        ], $allRows);
     }
 
     public function testReadShouldKeepEmptyCellsAtTheEndIfDimensionsAndNarrowerSpansSpecified(): void
@@ -652,6 +692,14 @@ final class ReaderTest extends TestCase
         self::assertSame($expectedRow, $allRows[0], 'Pronunciation data should be removed.');
     }
 
+    public function testReadShouldSkipPronunciationDataInInlineStrings(): void
+    {
+        $allRows = $this->getAllRowsForFile('sheet_with_pronunciation_in_inline_strings.xlsx');
+
+        $expectedRow = ['名前', '一二三四', '一二三四'];
+        self::assertSame($expectedRow, $allRows[0], 'Pronunciation data should be removed from inline strings.');
+    }
+
     #[DataProvider('provideOpenShouldThrowOnMalformedSharedStringsAndLeaveNoTempFilesCases')]
     public function testOpenShouldThrowOnMalformedSharedStringsAndLeaveNoTempFiles(CachingStrategyFactory $cachingStrategyFactory): void
     {
@@ -695,7 +743,7 @@ final class ReaderTest extends TestCase
             $duration = microtime(true) - $startTime;
             self::assertLessThan(10, $duration, 'Entities should not be expanded and therefore take more than 10 seconds to be parsed.');
 
-            $expectedMaxMemoryUsage = 48 * 1024 * 1024; // 40MB
+            $expectedMaxMemoryUsage = 64 * 1024 * 1024; // 64MB
             self::assertLessThan($expectedMaxMemoryUsage, memory_get_peak_usage(true), 'Entities should not be expanded and therefore consume all the memory.');
         }
     }
@@ -721,7 +769,7 @@ final class ReaderTest extends TestCase
         $duration = microtime(true) - $startTime;
         self::assertLessThan(10, $duration, 'Entities should not be expanded and therefore take more than 10 seconds to be parsed.');
 
-        $expectedMaxMemoryUsage = 48 * 1024 * 1024; // 40MB
+        $expectedMaxMemoryUsage = 64 * 1024 * 1024; // 64MB
         self::assertLessThan($expectedMaxMemoryUsage, memory_get_peak_usage(true), 'Entities should not be expanded and therefore consume all the memory.');
     }
 

@@ -25,6 +25,13 @@ final class RowIterator implements RowIteratorInterface
     public const XML_NODE_ROW = 'table:table-row';
     public const XML_NODE_CELL = 'table:table-cell';
     public const MAX_COLUMNS_EXCEL = 16384;
+    public const MAX_ROWS_EXCEL = 1048576;
+
+    /**
+     * Maximum number of spaces the "text:c" attributes can expand to within a single row:
+     * it matches the maximum number of characters an Excel cell can contain.
+     */
+    public const MAX_REPEATED_SPACES_PER_ROW = 32767;
 
     /**
      * Definition of XML attribute used to parse data.
@@ -69,6 +76,9 @@ final class RowIterator implements RowIteratorInterface
 
     /** @var bool Whether at least one cell has been read for the row currently being processed */
     private bool $hasAlreadyReadOneCellInCurrentRow = false;
+
+    /** @var int Number of repeated spaces the row currently being processed can still expand to */
+    private int $numRepeatedSpacesLeft = self::MAX_REPEATED_SPACES_PER_ROW;
 
     public function __construct(
         Options $options,
@@ -184,6 +194,7 @@ final class RowIterator implements RowIteratorInterface
     private function readDataForNextRow(): void
     {
         $this->currentlyProcessedRow = new Row([]);
+        $this->numRepeatedSpacesLeft = self::MAX_REPEATED_SPACES_PER_ROW;
 
         $wasStoppedByCallback = $this->xmlProcessor->readUntilStopped();
 
@@ -235,11 +246,7 @@ final class RowIterator implements RowIteratorInterface
 
         // process cell N only after having read cell N+1 (see below why)
         if ($this->hasAlreadyReadOneCellInCurrentRow) {
-            $cells = $this->currentlyProcessedRow->cells;
-            for ($i = 0; $i < $this->numColumnsRepeated; ++$i) {
-                $cells[] = $this->lastProcessedCell;
-            }
-            $this->currentlyProcessedRow = $this->currentlyProcessedRow->withCells($cells);
+            $this->appendLastProcessedCellToCurrentRow($this->numColumnsRepeated);
         }
 
         $this->hasAlreadyReadOneCellInCurrentRow = true;
@@ -273,20 +280,42 @@ final class RowIterator implements RowIteratorInterface
         // In Excel, the number of supported columns is 16384, but we don't want to return rows with
         // always 16384 cells.
         if (($numCellsInCurrentlyProcessedRow + $actualNumColumnsRepeated) !== self::MAX_COLUMNS_EXCEL) {
-            $cells = $this->currentlyProcessedRow->cells;
-            for ($i = 0; $i < $actualNumColumnsRepeated; ++$i) {
-                $cells[] = $this->lastProcessedCell;
-            }
-            $this->currentlyProcessedRow = $this->currentlyProcessedRow->withCells($cells);
+            $this->appendLastProcessedCellToCurrentRow($actualNumColumnsRepeated);
         }
 
         // If we are processing row N and the row is repeated M times,
         // then the next row to be processed will be row (N+M).
-        $this->nextRowIndexToBeProcessed += $this->numRowsRepeated;
+        // The "table:number-rows-repeated" attribute comes from the (untrusted) file, so:
+        //   - a row is always returned at least once: with M <= 0 the iterator would never read the next row;
+        //   - repetitions never go past MAX_ROWS_EXCEL: a tiny file could otherwise make us return
+        //     the same row billions of times (or overflow the integer row index).
+        // Rows actually present in the file are still all returned.
+        $numRowsLeftBeforeMax = self::MAX_ROWS_EXCEL - ($this->nextRowIndexToBeProcessed - 1);
+        $this->nextRowIndexToBeProcessed += max(1, min($this->numRowsRepeated, $numRowsLeftBeforeMax));
 
         // at this point, we have all the data we need for the row
         // so that we can populate the buffer
         return XMLProcessor::PROCESSING_STOP;
+    }
+
+    /**
+     * Appends the last processed cell to the current row as many times as requested,
+     * without ever letting the row grow beyond MAX_COLUMNS_EXCEL cells.
+     * The "table:number-columns-repeated" attribute comes from the (untrusted) file:
+     * without this cap, a tiny file could make us allocate billions of cells.
+     */
+    private function appendLastProcessedCellToCurrentRow(int $numTimes): void
+    {
+        $cells = $this->currentlyProcessedRow->cells;
+        $numTimes = min($numTimes, self::MAX_COLUMNS_EXCEL - \count($cells));
+        if ($numTimes <= 0) {
+            return;
+        }
+
+        for ($i = 0; $i < $numTimes; ++$i) {
+            $cells[] = $this->lastProcessedCell;
+        }
+        $this->currentlyProcessedRow = $this->currentlyProcessedRow->withCells($cells);
     }
 
     /**
@@ -332,7 +361,7 @@ final class RowIterator implements RowIteratorInterface
     private function getCell(DOMElement $node): Cell
     {
         try {
-            $cellValue = $this->cellValueFormatter->extractAndFormatNodeValue($node);
+            $cellValue = $this->cellValueFormatter->extractAndFormatNodeValue($node, $this->numRepeatedSpacesLeft);
             $cell = Cell::fromValue($cellValue);
         } catch (InvalidValueException $exception) {
             $cell = new Cell\ErrorCell($exception->getInvalidValue(), null);

@@ -393,7 +393,7 @@ final class CellValueFormatterTest extends TestCase
             ->expects(self::atLeastOnce())
             ->method('item')
             ->with(0)
-            ->willReturn((object) ['nodeValue' => $value])
+            ->willReturn((object) ['nodeValue' => $value, 'parentNode' => (object) ['localName' => 'is']])
         ;
 
         $nodeMock = $this->createMock(DOMElement::class);

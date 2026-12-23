@@ -39,6 +39,7 @@ final class CompoundFile
     /** @var resource */
     private $handle;
 
+    /** @var positive-int */
     private readonly int $sectorSize;
     private readonly int $directoryStart;
     private readonly int $miniFatStart;

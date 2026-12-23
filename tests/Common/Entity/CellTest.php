@@ -257,4 +257,29 @@ final class CellTest extends TestCase
         self::assertSame($interval2, $newCell->getValue());
         self::assertSame($interval1, $cell->getValue());
     }
+
+    public function testFormulaDetectionCanBeDisabled(): void
+    {
+        self::assertInstanceOf(FormulaCell::class, Cell::fromValue('=SUM(A1:A2)'));
+        self::assertInstanceOf(FormulaCell::class, Cell::fromValue('=SUM(A1:A2)', detectFormulas: true));
+
+        $style = new Style();
+        $comment = new Comment();
+        $cell = Cell::fromValue('=SUM(A1:A2)', $style, $comment, detectFormulas: false);
+        self::assertInstanceOf(StringCell::class, $cell);
+        self::assertSame('=SUM(A1:A2)', $cell->getValue());
+        self::assertSame($style, $cell->style);
+        self::assertSame($comment, $cell->comment);
+    }
+
+    public function testDisablingFormulaDetectionDoesNotAffectOtherValues(): void
+    {
+        self::assertInstanceOf(NumericCell::class, Cell::fromValue(42, detectFormulas: false));
+        self::assertInstanceOf(BooleanCell::class, Cell::fromValue(true, detectFormulas: false));
+        self::assertInstanceOf(EmptyCell::class, Cell::fromValue(null, detectFormulas: false));
+        self::assertInstanceOf(EmptyCell::class, Cell::fromValue('', detectFormulas: false));
+        self::assertInstanceOf(DateTimeCell::class, Cell::fromValue(new DateTimeImmutable(), detectFormulas: false));
+        self::assertInstanceOf(DateIntervalCell::class, Cell::fromValue(new DateInterval('P1D'), detectFormulas: false));
+        self::assertInstanceOf(StringCell::class, Cell::fromValue('Hello', detectFormulas: false));
+    }
 }

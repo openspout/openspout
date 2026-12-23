@@ -60,6 +60,7 @@ $writer = new \OpenSpout\Writer\XLSX\Writer();
 
 $writer->openToFile($filePath); // write data to a file or to a PHP stream
 //$writer->openToBrowser($fileName); // stream data directly to the browser
+//$writer->openToStream($stream); // write data to a stream you opened: close() leaves it open
 
 $cells = [
     Cell::fromValue('Carl'),
@@ -91,6 +92,9 @@ $writer->addRow($rowFromValuesWithStyles);
 
 $writer->close();
 /**
+ * with $writer->openToStream(), the stream is still open after $writer->close():
+ * closing it is up to you.
+ *
  * in case of streaming data directly to the browser with $writer->openToBrowser() ensure
  * to not send any further data after the $writer->close() call as that would be appended
  * to the generated file and that makes Excel complain about it being corrupted.

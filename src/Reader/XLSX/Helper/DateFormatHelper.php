@@ -37,7 +37,9 @@ final readonly class DateFormatHelper
             'mm' => 'm',  // Numeric representation of a month, with leading zeros
             'm' => 'n',  // Numeric representation of a month, without leading zeros
             'dddd' => 'l',  // Full textual representation of the day of the week
+            'aaaa' => 'l',  // Full textual representation of the day of the week (localized in Excel)
             'ddd' => 'D',  // Textual representation of a day, three letters
+            'aaa' => 'D',  // Textual representation of a day, three letters (localized in Excel)
             'dd' => 'd',  // Day of the month, 2 digits with leading zeros
             'd' => 'j',  // Day of the month without leading zeros
         ],
@@ -106,7 +108,11 @@ final readonly class DateFormatHelper
             $transformedPart = strtolower($dateFormatPart);
 
             // Apply general transformation first...
-            $transformedPart = strtr($transformedPart, self::excelDateFormatToPHPDateFormatMapping[self::KEY_GENERAL]);
+            $generalMapping = self::excelDateFormatToPHPDateFormatMapping[self::KEY_GENERAL];
+            if (str_contains($dateFormatPart, 'am/pm')) {
+                $generalMapping['am/pm'] = 'a'; // Lowercase "am/pm" shows a lowercase "am" or "pm"
+            }
+            $transformedPart = strtr($transformedPart, $generalMapping);
 
             // ... then apply hour transformation, for 12-hour or 24-hour format
             if ($has12HourFormatMarker) {

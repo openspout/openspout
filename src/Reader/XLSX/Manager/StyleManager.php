@@ -321,9 +321,10 @@ class StyleManager implements StyleManagerInterface
         \assert(null !== $formatCode);
 
         // custom date formats contain specific characters to represent the date:
-        // e - yy - m - d - h - s
-        // and all of their variants (yyyy - mm - dd...)
-        $dateFormatCharacters = ['e', 'yy', 'm', 'd', 'h', 's'];
+        // e - yy - m - d - h - s - aaa
+        // and all of their variants (yyyy - mm - dd - aaaa...)
+        // "aaa" and "aaaa" are the day of the week; a shorter run of "a" is not a date code.
+        $dateFormatCharacters = ['e', 'yy', 'm', 'd', 'h', 's', 'aaa'];
 
         $hasFoundDateFormatCharacter = false;
         foreach ($dateFormatCharacters as $dateFormatCharacter) {

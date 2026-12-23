@@ -14,10 +14,13 @@ use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Comment\Comment;
 use OpenSpout\Common\Entity\Comment\TextRun;
 use OpenSpout\Common\Entity\Row;
+use OpenSpout\Common\Entity\Style\Color;
+use OpenSpout\Common\Entity\Style\Style;
 use OpenSpout\Common\Entity\Style\TextRunVerticalStyle;
 use OpenSpout\Common\Exception\InvalidArgumentException;
 use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Reader\Wrapper\XMLReader;
+use OpenSpout\Reader\XLSX\Reader;
 use OpenSpout\TestUsingResource;
 use OpenSpout\Writer\AutoFilter;
 use OpenSpout\Writer\Common\Entity\Sheet;
@@ -26,6 +29,7 @@ use OpenSpout\Writer\Exception\WriterNotOpenedException;
 use OpenSpout\Writer\XLSX\Manager\WorkbookManager;
 use OpenSpout\Writer\XLSX\Options\HeaderFooter;
 use OpenSpout\Writer\XLSX\Options\PageMargin;
+use OpenSpout\Writer\XLSX\Options\PageOrder;
 use OpenSpout\Writer\XLSX\Options\PageOrientation;
 use OpenSpout\Writer\XLSX\Options\PageSetup;
 use OpenSpout\Writer\XLSX\Options\PaperSize;
@@ -1219,6 +1223,30 @@ final class WriterTest extends TestCase
         self::assertStringContainsString('<pageSetup orientation="landscape" paperSize="9" fitToHeight="1"/>', $xmlContents);
     }
 
+    public function testAddPageOrder(): void
+    {
+        $fileName = 'test_page_order.xlsx';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+        $options = new Options(
+            tempFolder: (new TestUsingResource())->getTempFolderPath(),
+            pageSetup: new PageSetup(
+                PageOrientation::LANDSCAPE,
+                PaperSize::A4,
+                pageOrder: PageOrder::OVER_THEN_DOWN,
+            ),
+        );
+
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+        $writer->addRow(Row::fromValues(['something', 'else']));
+        $writer->close();
+
+        $xmlContents = file_get_contents('zip://'.$resourcePath.'#xl/worksheets/sheet1.xml');
+
+        self::assertNotFalse($xmlContents);
+        self::assertStringContainsString('<pageSetup orientation="landscape" paperSize="9" pageOrder="overThenDown"/>', $xmlContents);
+    }
+
     public function testAddAutoFilterShouldWriteCorrectSheetPr(): void
     {
         $fileName = 'test_auto_filter_should_write_correct_sheet_pr.xlsx';
@@ -1675,6 +1703,68 @@ final class WriterTest extends TestCase
         self::assertGreaterThan(strpos($xmlContents, '<mergeCells'), strpos($xmlContents, '<dataValidations'));
     }
 
+    public function testDataValidationTextsAreEscaped(): void
+    {
+        $fileName = 'test_data_validation_texts_are_escaped.xlsx';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+        $options = new Options(tempFolder: (new TestUsingResource())->getTempFolderPath());
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+        $writer->addRow(Row::fromValues(['Answer', 'Size']));
+
+        $options->addValidation(
+            topLeftColumn: 0,
+            topLeftRow: 2,
+            bottomRightColumn: 0,
+            bottomRightRow: 10,
+            rule: new WholeNumberValidationRule(ValidationOperator::Between, 0, 100),
+            validation_display: new ValidationDisplay(
+                promptTitle: 'Say "yes"',
+                prompt: "Type \"yes\" or 'no' & <press>\nEnter\r\n\tthen Tab",
+                errorTitle: "bell\x07 invalid \xFF",
+                error: 'It\'s not "yes"',
+            ),
+        );
+        $options->addValidation(
+            topLeftColumn: 1,
+            topLeftRow: 2,
+            bottomRightColumn: 1,
+            bottomRightRow: 10,
+            rule: new ListValidationRule(['12" pipe', 'small']),
+        );
+
+        $writer->close();
+
+        $xmlContents = file_get_contents('zip://'.$resourcePath.'#xl/worksheets/sheet1.xml');
+        self::assertNotFalse($xmlContents);
+
+        $dom = new DOMDocument();
+        self::assertTrue($dom->loadXML($xmlContents), 'The sheet must be valid XML');
+        $dataValidations = $dom->getElementsByTagName('dataValidation');
+        self::assertCount(2, $dataValidations);
+
+        $dataValidation = $dataValidations->item(0);
+        self::assertNotNull($dataValidation);
+        self::assertSame('Say "yes"', $dataValidation->getAttribute('promptTitle'));
+        self::assertSame("Type \"yes\" or 'no' & <press>\nEnter\r\n\tthen Tab", $dataValidation->getAttribute('prompt'));
+        self::assertSame("bell\u{FFFD} invalid \u{FFFD}", $dataValidation->getAttribute('errorTitle'));
+        self::assertSame('It\'s not "yes"', $dataValidation->getAttribute('error'));
+
+        $listDataValidation = $dataValidations->item(1);
+        self::assertNotNull($listDataValidation);
+        self::assertSame('"12"" pipe,small"', $listDataValidation->textContent);
+
+        $reader = new Reader();
+        $reader->open($resourcePath);
+        foreach ($reader->getSheetIterator() as $sheet) {
+            self::assertSame([['Answer', 'Size']], array_map(
+                static fn (Row $row): array => $row->toArray(),
+                iterator_to_array($sheet->getRowIterator(), false),
+            ));
+        }
+        $reader->close();
+    }
+
     public function testDataValidationsOnSeparateSheets(): void
     {
         $fileName = 'test_data_validations_on_separate_sheets.xlsx';
@@ -1757,6 +1847,26 @@ final class WriterTest extends TestCase
         self::assertNotFalse($sheetRels);
         self::assertStringContainsString('rIdDrawing1', $sheetRels);
         self::assertStringContainsString('drawings/drawing1.xml', $sheetRels);
+    }
+
+    public function testImageCellStyleIsAppliedToItsCell(): void
+    {
+        $fileName = 'test_write_image_cell_style.xlsx';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+        $options = new Options(tempFolder: (new TestUsingResource())->getTempFolderPath());
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+        $writer->addRow(new Row([
+            new Cell\ImageCell($this->testImagePath, 1, 1, (new Style())->withBackgroundColor(Color::BLUE)),
+            new Cell\ImageCell($this->testImagePath, 1, 1),
+        ]));
+        $writer->close();
+
+        $sheetXml = file_get_contents('zip://'.$resourcePath.'#xl/worksheets/sheet1.xml');
+        self::assertNotFalse($sheetXml);
+        // The styled image cell is written without a value, the unstyled one is not written at all
+        self::assertMatchesRegularExpression('#<c r="A1" s="[1-9]\d*"/>#', $sheetXml);
+        self::assertStringNotContainsString('<c r="B1"', $sheetXml);
     }
 
     public function testDuplicateImageCellIsEmbeddedOnlyOnce(): void

@@ -6,11 +6,6 @@
         ]
     },
     "timeout": 2,
-    "logs": {
-        "stryker": {
-            "report": "/^\\d+\\.x$/"
-        }
-    },
     "mutators": {
         "@default": true,
         "@number": false,

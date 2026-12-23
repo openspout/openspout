@@ -27,7 +27,15 @@ final class ListValidationRuleTest extends TestCase
         $rule = new ListValidationRule(['<Active>', 'A&B', '"Quoted"']);
         $serialized_validation_rule = $rule->serialize();
 
-        self::assertSame('"&lt;Active&gt;,A&amp;B,"Quoted""', $serialized_validation_rule->formula1);
+        self::assertSame('"&lt;Active&gt;,A&amp;B,""Quoted"""', $serialized_validation_rule->formula1);
+    }
+
+    public function testSerializeReplacesCharactersNotAllowedInXml(): void
+    {
+        $rule = new ListValidationRule(["bell\x07", "invalid \xFF UTF-8"]);
+        $serialized_validation_rule = $rule->serialize();
+
+        self::assertSame("\"bell\u{FFFD},invalid \u{FFFD} UTF-8\"", $serialized_validation_rule->formula1);
     }
 
     public function testConstructorThrowsExceptionWhenOptionContainsComma(): void
