@@ -19,6 +19,8 @@ use OpenSpout\Reader\XLSX\Helper\CellValueFormatter;
 
 final class RowIterator implements RowIteratorInterface
 {
+    public const MAX_COLUMNS_EXCEL = 16384;
+
     /**
      * Definition of XML nodes names used to parse data.
      */
@@ -314,7 +316,9 @@ final class RowIterator implements RowIteratorInterface
         $spans = $xmlReader->getAttribute(self::XML_ATTRIBUTE_SPANS); // returns '1:5' for instance
         if (0 === $this->numColumns && null !== $spans && '' !== $spans) {
             [, $numberOfColumnsForRow] = explode(':', $spans);
-            $numberOfColumnsForRow = (int) $numberOfColumnsForRow;
+
+            // The spans come from the file and can't be trusted: a tiny file could otherwise exhaust the memory
+            $numberOfColumnsForRow = max(0, min((int) $numberOfColumnsForRow, self::MAX_COLUMNS_EXCEL));
         }
 
         $this->currentlyProcessedCells = array_fill(0, $numberOfColumnsForRow, Cell::fromValue(''));
