@@ -114,7 +114,7 @@ final class Sheet
      *  - it should not contain these characters: \ / ? * : [ or ]
      *  - it should not start or end with a single quote (apostrophe)
      *  - it should not be named "History" (reserved by Excel)
-     *  - it should be unique.
+     *  - it should be unique (case-insensitively).
      *
      * @param string $name Name of the sheet
      *

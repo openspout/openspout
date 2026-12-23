@@ -131,15 +131,13 @@ $sheetView = new SheetView(
     view: 'normal',
     topLeftCell: 'A2',
     colorId: 1,
-    zoomScale: 50,
     zoomScaleNormal: 70,
     zoomScalePageLayoutView: 80,
-    workbookViewId: 90,
-    freezeColumn: 'B',
-    freezeRow: 2,
 );
 $writer = new Writer();
+$writer->openToFile('output.xlsx');
 $writer->getCurrentSheet()->setSheetView($sheetView);
+$writer->close();
 ```
 
 ### Sheet view (ODS writer)
@@ -151,6 +149,7 @@ use OpenSpout\Writer\ODS\Entity\ViewSettings;
 use OpenSpout\Writer\ODS\Writer;
 
 $writer = new Writer();
+$writer->openToFile('output.ods');
 $sheet = $writer->getCurrentSheet();
 
 $viewSettings = new ViewSettings(
@@ -160,6 +159,7 @@ $viewSettings = new ViewSettings(
     showGrid: false
 );
 $sheet->setSheetView($viewSettings);
+$writer->close();
 ```
 
 ### AutoFilter (XLSX Writer)
@@ -849,7 +849,7 @@ $sheet->setName('My custom name');
 > * it must not exceed 31 characters
 > * it must not contain these characters: \ / ? * : [ or ]
 > * it must not start or end with a single quote
-> * it must be unique
+> * it must be unique (case-insensitively)
 >
 > Handling these restrictions is the developer's responsibility. OpenSpout does not try to automatically change the
 > sheet's name, as one may rely on this name to be exactly what was passed in.
