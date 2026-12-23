@@ -24,7 +24,8 @@ final class CellValueFormatterTest extends TestCase
     {
         $formatter = new CellValueFormatter(false, new ODS());
 
-        self::assertSame($expectedValue, $formatter->extractAndFormatNodeValue($this->getBooleanNode($booleanValue)));
+        $numRepeatedSpacesLeft = 0;
+        self::assertSame($expectedValue, $formatter->extractAndFormatNodeValue($this->getBooleanNode($booleanValue), $numRepeatedSpacesLeft));
     }
 
     public static function provideBooleanCases(): iterable
