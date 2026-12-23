@@ -28,6 +28,12 @@ final class RowIterator implements RowIteratorInterface
     public const MAX_ROWS_EXCEL = 1048576;
 
     /**
+     * Maximum number of spaces the "text:c" attributes can expand to within a single row:
+     * it matches the maximum number of characters an Excel cell can contain.
+     */
+    public const MAX_REPEATED_SPACES_PER_ROW = 32767;
+
+    /**
      * Definition of XML attribute used to parse data.
      */
     public const XML_ATTRIBUTE_NUM_ROWS_REPEATED = 'table:number-rows-repeated';
@@ -70,6 +76,9 @@ final class RowIterator implements RowIteratorInterface
 
     /** @var bool Whether at least one cell has been read for the row currently being processed */
     private bool $hasAlreadyReadOneCellInCurrentRow = false;
+
+    /** @var int Number of repeated spaces the row currently being processed can still expand to */
+    private int $numRepeatedSpacesLeft = self::MAX_REPEATED_SPACES_PER_ROW;
 
     public function __construct(
         Options $options,
@@ -185,6 +194,7 @@ final class RowIterator implements RowIteratorInterface
     private function readDataForNextRow(): void
     {
         $this->currentlyProcessedRow = new Row([]);
+        $this->numRepeatedSpacesLeft = self::MAX_REPEATED_SPACES_PER_ROW;
 
         $wasStoppedByCallback = $this->xmlProcessor->readUntilStopped();
 
@@ -351,7 +361,7 @@ final class RowIterator implements RowIteratorInterface
     private function getCell(DOMElement $node): Cell
     {
         try {
-            $cellValue = $this->cellValueFormatter->extractAndFormatNodeValue($node);
+            $cellValue = $this->cellValueFormatter->extractAndFormatNodeValue($node, $this->numRepeatedSpacesLeft);
             $cell = Cell::fromValue($cellValue);
         } catch (InvalidValueException $exception) {
             $cell = new Cell\ErrorCell($exception->getInvalidValue(), null);

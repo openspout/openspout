@@ -191,7 +191,7 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
             $data .= '<text:p>'.$cell->getValue().'</text:p>';
             $data .= '</table:table-cell>';
         } elseif ($cell instanceof Cell\NumericCell) {
-            $cellValue = $cell->getValue();
+            $cellValue = CellHelper::formatNumber($cell->getValue());
             $data .= ' office:value-type="float" calcext:value-type="float" office:value="'.$cellValue.'">';
             $data .= '<text:p>'.$cellValue.'</text:p>';
             $data .= '</table:table-cell>';

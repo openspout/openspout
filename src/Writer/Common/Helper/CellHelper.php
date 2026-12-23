@@ -44,4 +44,13 @@ final class CellHelper
 
         return self::$columnIndexToColumnLettersCache[$originalColumnIndex];
     }
+
+    /**
+     * Returns the number with all the digits needed to read the same value again.
+     * Casting a float to a string only keeps 14 of them, with the default "precision" setting.
+     */
+    public static function formatNumber(float|int $number): string
+    {
+        return \is_float($number) ? \sprintf('%.*H', -1, $number) : (string) $number;
+    }
 }

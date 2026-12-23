@@ -445,6 +445,15 @@ final class WriterTest extends TestCase
         $this->assertInlineDataWasWrittenToSheet($fileName, 1, 43894.25);
     }
 
+    public function testAddRowShouldWriteAllDigitsOfFloats(): void
+    {
+        $fileName = 'test_add_row_should_write_all_digits_of_floats.xlsx';
+
+        $this->writeToXLSXFile([Row::fromValues([1234567890123.45])], $fileName);
+
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, '<v>1234567890123.45</v>');
+    }
+
     public function testAddRowShouldSupportCellInError(): void
     {
         $fileName = 'test_add_row_should_support_cell_in_error.xlsx';

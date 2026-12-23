@@ -90,6 +90,82 @@ final class SheetTest extends TestCase
         $sheet->setName($customSheetName);
     }
 
+    #[DataProvider('provideSetSheetNameShouldThrowWhenNameIsAlreadyUsedWithDifferentCaseCases')]
+    public function testSetSheetNameShouldThrowWhenNameIsAlreadyUsedWithDifferentCase(string $usedSheetName, string $customSheetName): void
+    {
+        $sheet = $this->createSheet(0, 'workbookId1');
+        $sheet->setName($usedSheetName);
+
+        $this->expectException(InvalidSheetNameException::class);
+
+        $sheet = $this->createSheet(1, 'workbookId1');
+        $sheet->setName($customSheetName);
+    }
+
+    #[DataProvider('provideSetSheetNameShouldThrowWhenNameIsAlreadyUsedWithDifferentCaseCases')]
+    public function testSetSheetNameShouldThrowWhenNameIsAlreadyUsedWithDifferentCaseWithoutMbstring(string $usedSheetName, string $customSheetName): void
+    {
+        $sheetManager = new SheetManager(new StringHelper(false));
+        $sheet = new Sheet(0, 'workbookId1', $sheetManager);
+        $sheet->setName($usedSheetName);
+
+        $this->expectException(InvalidSheetNameException::class);
+
+        $sheet = new Sheet(1, 'workbookId1', $sheetManager);
+        $sheet->setName($customSheetName);
+    }
+
+    public static function provideSetSheetNameShouldThrowWhenNameIsAlreadyUsedWithDifferentCaseCases(): iterable
+    {
+        return [
+            ['Sheet name', 'SHEET NAME'],
+            ['SHEET NAME', 'sheet name'],
+            ['Ärger', 'ärger'],
+        ];
+    }
+
+    #[DataProvider('provideMbstringSupportCases')]
+    public function testSetSheetNameShouldThrowWhenInvalidUtf8NameIsAlreadyUsed(bool $hasMbstringSupport): void
+    {
+        $sheetManager = new SheetManager(new StringHelper($hasMbstringSupport));
+        $sheet = new Sheet(0, 'workbookId1', $sheetManager);
+        $sheet->setName("Name \xFF");
+
+        $this->expectException(InvalidSheetNameException::class);
+
+        $sheet = new Sheet(1, 'workbookId1', $sheetManager);
+        $sheet->setName("Name \xFF");
+    }
+
+    #[DataProvider('provideMbstringSupportCases')]
+    public function testSetSheetNameShouldNotThrowForDifferentInvalidUtf8Names(bool $hasMbstringSupport): void
+    {
+        $sheetManager = new SheetManager(new StringHelper($hasMbstringSupport));
+        $sheet = new Sheet(0, 'workbookId1', $sheetManager);
+        $sheet->setName("Name \xFF");
+        $sheet = new Sheet(1, 'workbookId1', $sheetManager);
+        $sheet->setName("Name \xFE");
+
+        self::assertSame("Name \xFE", $sheet->getName());
+    }
+
+    public static function provideMbstringSupportCases(): iterable
+    {
+        return [
+            'with mbstring' => [true],
+            'without mbstring' => [false],
+        ];
+    }
+
+    public function testSetSheetNameShouldNotThrowWhenChangingTheCaseOfTheCurrentName(): void
+    {
+        $sheet = $this->createSheet(0, 'workbookId1');
+        $sheet->setName('Sheet name');
+        $sheet->setName('SHEET NAME');
+
+        self::assertSame('SHEET NAME', $sheet->getName());
+    }
+
     /**
      * Each workbook owns its own SheetManager: names must be scoped to that
      * instance, not tracked in shared (static) state that outlives the workbook.
