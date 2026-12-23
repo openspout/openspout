@@ -487,6 +487,8 @@ final class WriterTest extends TestCase
 
         yield 'float' => [10.25, '<c r="A1" s="0"><f>B1+1</f><v>10.25</v></c>'];
 
+        yield 'float with more than 14 digits' => [1234567890123.45, '<c r="A1" s="0"><f>B1+1</f><v>1234567890123.45</v></c>'];
+
         yield 'infinite float' => [INF, '<c r="A1" s="0"><f>B1+1</f></c>'];
 
         yield 'not a number' => [NAN, '<c r="A1" s="0"><f>B1+1</f></c>'];

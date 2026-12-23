@@ -223,7 +223,7 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
         $computedValue = $cell->getComputedValue();
 
         if (\is_int($computedValue) || (\is_float($computedValue) && is_finite($computedValue))) {
-            return '>'.$formulaXML.'<v>'.$computedValue.'</v></c>';
+            return '>'.$formulaXML.'<v>'.CellHelper::formatNumber($computedValue).'</v></c>';
         }
         if (\is_bool($computedValue)) {
             return ' t="b">'.$formulaXML.'<v>'.(int) $computedValue.'</v></c>';
