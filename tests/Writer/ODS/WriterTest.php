@@ -260,6 +260,15 @@ final class WriterTest extends TestCase
         ];
     }
 
+    public function testAddRowShouldWriteAllDigitsOfFloats(): void
+    {
+        $fileName = 'test_add_row_should_write_all_digits_of_floats.ods';
+
+        $this->writeToODSFile([Row::fromValues([1234567890123.45])], $fileName);
+
+        $this->assertValueWasWrittenToSheet($fileName, 1, '1234567890123.45');
+    }
+
     public function testAddRowShouldSupportCellInError(): void
     {
         $fileName = 'test_add_row_should_support_cell_in_error.ods';
@@ -375,7 +384,7 @@ final class WriterTest extends TestCase
 
         $this->writeToODSFile($dataRows, $fileName);
 
-        $this->assertValueWasWritten($fileName, 'I&#039;m in &quot;great&quot; mood', 'Quotes should be escaped');
+        $this->assertValueWasWritten($fileName, 'I&apos;m in &quot;great&quot; mood', 'Quotes should be escaped');
         $this->assertValueWasWritten($fileName, 'This &lt;must&gt; be escaped &amp; tested', '<, > and & should be escaped');
     }
 

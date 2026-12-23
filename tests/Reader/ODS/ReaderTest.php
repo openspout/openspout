@@ -312,6 +312,27 @@ final class ReaderTest extends TestCase
         self::assertSame(array_fill(0, RowIterator::MAX_COLUMNS_EXCEL, 'bar'), $allRows[1]);
     }
 
+    public function testReadShouldCapRepeatedSpacesPerRow(): void
+    {
+        $allRows = $this->getAllRowsForFile('attack_text_s_count.ods');
+
+        $maxSpaces = RowIterator::MAX_REPEATED_SPACES_PER_ROW;
+        self::assertSame([
+            // A single huge count
+            ['a'.str_repeat(' ', $maxSpaces).'b'],
+            // The limit is shared by all the nodes of a cell, nested ones and other paragraphs included
+            [str_repeat(' ', 30000)."\n".str_repeat(' ', $maxSpaces - 30000).'b'],
+            // The count is ignored on tabs and line breaks
+            ["a\tb\nc"],
+            // A negative count is treated as 0
+            ['ab'],
+            // The limit is shared by all the cells of a row, spaces without a count are always kept
+            [str_repeat(' ', 20000), str_repeat(' ', $maxSpaces - 20000), 'a b'],
+            // The limit starts over for each row
+            ['a   b c', 'd  e'],
+        ], $allRows);
+    }
+
     public function testReadShouldCapNumberRowsRepeatedToMaxRows(): void
     {
         $startTime = microtime(true);
