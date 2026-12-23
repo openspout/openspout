@@ -131,15 +131,13 @@ $sheetView = new SheetView(
     view: 'normal',
     topLeftCell: 'A2',
     colorId: 1,
-    zoomScale: 50,
     zoomScaleNormal: 70,
     zoomScalePageLayoutView: 80,
-    workbookViewId: 90,
-    freezeColumn: 'B',
-    freezeRow: 2,
 );
 $writer = new Writer();
+$writer->openToFile('output.xlsx');
 $writer->getCurrentSheet()->setSheetView($sheetView);
+$writer->close();
 ```
 
 ### Sheet view (ODS writer)
@@ -151,6 +149,7 @@ use OpenSpout\Writer\ODS\Entity\ViewSettings;
 use OpenSpout\Writer\ODS\Writer;
 
 $writer = new Writer();
+$writer->openToFile('output.ods');
 $sheet = $writer->getCurrentSheet();
 
 $viewSettings = new ViewSettings(
@@ -160,6 +159,7 @@ $viewSettings = new ViewSettings(
     showGrid: false
 );
 $sheet->setSheetView($viewSettings);
+$writer->close();
 ```
 
 ### AutoFilter (XLSX Writer)
