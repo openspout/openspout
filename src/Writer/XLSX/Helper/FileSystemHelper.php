@@ -886,9 +886,12 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
         return $this;
     }
 
-    private function escapeProperty(?string $value): string
+    /**
+     * @param null|int|string $value PHP turns the numeric names of custom properties, e.g. "2024", into integer array keys
+     */
+    private function escapeProperty(int|string|null $value): string
     {
-        return $this->escaper->escape($value ?? '');
+        return $this->escaper->escape((string) $value);
     }
 
     /**
