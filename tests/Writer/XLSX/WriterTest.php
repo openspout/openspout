@@ -539,11 +539,12 @@ final class WriterTest extends TestCase
         ];
     }
 
-    public function testComputedValueOfAFormulaIsReadBack(): void
+    #[DataProvider('provideComputedValueOfAFormulaIsReadBackCases')]
+    public function testComputedValueOfAFormulaIsReadBack(string $formula, int|string $computedValue): void
     {
         $fileName = 'test_computed_value_of_a_formula_is_read_back.xlsx';
 
-        $this->writeToXLSXFile([new Row([new Cell\FormulaCell('=B1+1', 3)])], $fileName);
+        $this->writeToXLSXFile([new Row([new Cell\FormulaCell($formula, $computedValue)])], $fileName);
 
         $reader = new Reader();
         $reader->open((new TestUsingResource())->getGeneratedResourcePath($fileName));
@@ -556,8 +557,22 @@ final class WriterTest extends TestCase
         $reader->close();
 
         self::assertInstanceOf(Cell\FormulaCell::class, $cell);
-        self::assertSame('=B1+1', $cell->getValue());
-        self::assertEquals(3, $cell->getComputedValue());
+        self::assertSame($formula, $cell->getValue());
+        self::assertSame($computedValue, $cell->getComputedValue());
+    }
+
+    /**
+     * @return iterable<array{string, int|string}>
+     */
+    public static function provideComputedValueOfAFormulaIsReadBackCases(): iterable
+    {
+        yield 'number' => ['=B1+1', 3];
+
+        yield 'text with surrounding spaces' => ['=" 00123 "', ' 00123 '];
+
+        yield 'single space' => ['=" "', ' '];
+
+        yield 'empty string' => ['=""', ''];
     }
 
     public function testAddRowShouldWriteGivenDataToTheCorrectSheet(): void
