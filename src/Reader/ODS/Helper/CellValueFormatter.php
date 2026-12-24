@@ -202,16 +202,55 @@ final readonly class CellValueFormatter
             $nodeValue = $node->getAttribute(self::XML_ATTRIBUTE_TIME_VALUE);
 
             try {
-                // A negative duration starts with a minus sign, which DateInterval doesn't support
-                $isNegative = str_starts_with($nodeValue, '-');
-                $cellValue = new DateInterval($isNegative ? substr($nodeValue, 1) : $nodeValue);
-                $cellValue->invert = (int) $isNegative;
+                $cellValue = $this->createDateInterval($nodeValue);
             } catch (Exception $previous) {
                 throw new InvalidValueException($nodeValue, '', 0, $previous);
             }
         }
 
         return $cellValue;
+    }
+
+    /**
+     * Creates a DateInterval from an XML duration, which can have a leading minus sign
+     * and fractional seconds (e.g. "-PT26H00M00.25S"): the DateInterval constructor supports neither.
+     *
+     * @throws Exception If the duration is invalid
+     */
+    private function createDateInterval(string $duration): DateInterval
+    {
+        $isNegative = str_starts_with($duration, '-');
+        if ($isNegative) {
+            $duration = substr($duration, 1);
+        }
+
+        $microseconds = 0;
+        if (1 === preg_match('/^(.*\d)(\.\d+)S$/', $duration, $matches)) {
+            $duration = $matches[1].'S';
+            $microseconds = (int) round((float) $matches[2] * 1_000_000);
+        }
+
+        $interval = new DateInterval($duration);
+        $interval->invert = (int) $isNegative;
+
+        // Bubble up the rounding gain, as LibreOffice can write 26 hours as "PT25H59M59.999999997S"
+        if (1_000_000 === $microseconds) {
+            $microseconds = 0;
+            ++$interval->s;
+            if (60 === $interval->s) {
+                $interval->s = 0;
+                ++$interval->i;
+            }
+            if (60 === $interval->i) {
+                $interval->i = 0;
+                ++$interval->h;
+            }
+        }
+
+        // DateInterval truncates to whole microseconds: without the added half, 0.000249 would become 0.000248
+        $interval->f = ($microseconds + 0.5) / 1_000_000;
+
+        return $interval;
     }
 
     /**

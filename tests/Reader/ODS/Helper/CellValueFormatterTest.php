@@ -82,15 +82,23 @@ final class CellValueFormatterTest extends TestCase
         $value = (new CellValueFormatter(false, new ODS()))->extractAndFormatNodeValue($this->getTimeNode($timeValue), $numRepeatedSpacesLeft);
 
         self::assertInstanceOf(DateInterval::class, $value);
-        self::assertSame($expectedValue, $value->format('%r%y-%m-%d %h:%i:%s'));
+        self::assertSame($expectedValue, $value->format('%r%y-%m-%d %h:%i:%s.%F'));
     }
 
     public static function provideTimeCases(): iterable
     {
         return [
-            'positive' => ['P1DT2H', '0-0-1 2:0:0'],
-            'negative' => ['-P1DT2H', '-0-0-1 2:0:0'],
-            'negative, as written by LibreOffice' => ['-PT37H30M55S', '-0-0-0 37:30:55'],
+            'positive' => ['P1DT2H', '0-0-1 2:0:0.000000'],
+            'negative' => ['-P1DT2H', '-0-0-1 2:0:0.000000'],
+            'negative, as written by LibreOffice' => ['-PT37H30M55S', '-0-0-0 37:30:55.000000'],
+            'fractional seconds' => ['PT00H30M00.25S', '0-0-0 0:30:0.250000'],
+            'negative fractional seconds' => ['-PT26H00M07.5S', '-0-0-0 26:0:7.500000'],
+            'not truncated to the previous microsecond' => ['PT1.000249S', '0-0-0 0:0:1.000249'],
+            'more digits than microseconds' => ['PT1.1234564S', '0-0-0 0:0:1.123456'],
+            'rounded up to the next microsecond' => ['PT1.1234567S', '0-0-0 0:0:1.123457'],
+            'rounded up to the next second' => ['PT1H2M3.9999999S', '0-0-0 1:2:4.000000'],
+            'rounded up to the next minute' => ['PT1H2M59.9999999S', '0-0-0 1:3:0.000000'],
+            'rounded up to the next hour' => ['-PT25H59M59.999999997S', '-0-0-0 26:0:0.000000'],
         ];
     }
 
@@ -113,6 +121,9 @@ final class CellValueFormatterTest extends TestCase
             'empty' => [''],
             'minus sign only' => ['-'],
             'two minus signs' => ['--P1D'],
+            'fraction without digits' => ['PT1.S'],
+            'fractional minutes' => ['PT1.5M'],
+            'fraction only' => ['PT.5S'],
         ];
     }
 
