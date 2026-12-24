@@ -24,6 +24,7 @@ final class RowIterator implements RowIteratorInterface
     public const XML_NODE_TABLE = 'table:table';
     public const XML_NODE_ROW = 'table:table-row';
     public const XML_NODE_CELL = 'table:table-cell';
+    public const XML_NODE_COVERED_CELL = 'table:covered-table-cell';
     public const MAX_COLUMNS_EXCEL = 16384;
     public const MAX_ROWS_EXCEL = 1048576;
 
@@ -91,6 +92,8 @@ final class RowIterator implements RowIteratorInterface
         $this->xmlProcessor = $xmlProcessor;
         $this->xmlProcessor->registerCallback(self::XML_NODE_ROW, XMLProcessor::NODE_TYPE_START, [$this, 'processRowStartingNode']);
         $this->xmlProcessor->registerCallback(self::XML_NODE_CELL, XMLProcessor::NODE_TYPE_START, [$this, 'processCellStartingNode']);
+        // Cells hidden by a merged cell still take up their column, so skipping them would shift the next cells
+        $this->xmlProcessor->registerCallback(self::XML_NODE_COVERED_CELL, XMLProcessor::NODE_TYPE_START, [$this, 'processCellStartingNode']);
         $this->xmlProcessor->registerCallback(self::XML_NODE_ROW, XMLProcessor::NODE_TYPE_END, [$this, 'processRowEndingNode']);
         $this->xmlProcessor->registerCallback(self::XML_NODE_TABLE, XMLProcessor::NODE_TYPE_END, [$this, 'processTableEndingNode']);
         $this->options = $options;
@@ -265,7 +268,9 @@ final class RowIterator implements RowIteratorInterface
 
         // if the fetched row is empty, and we don't want to preserve it...
         if (!$this->options->SHOULD_PRESERVE_EMPTY_ROWS && $isEmptyRow) {
-            // ... skip it
+            // ... skip it, without leaving its cells in the next row
+            $this->currentlyProcessedRow = new Row([]);
+
             return XMLProcessor::PROCESSING_CONTINUE;
         }
 

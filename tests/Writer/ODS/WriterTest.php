@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OpenSpout\Writer\ODS;
 
 use DateInterval;
+use DateTime;
 use DateTimeImmutable;
+use DateTimeInterface;
 use DateTimeZone;
 use DOMElement;
 use DOMNode;
@@ -222,8 +224,33 @@ final class WriterTest extends TestCase
         $this->assertValueWasWrittenToSheet($fileName, 1, 1); // true is converted to 1
         $this->assertValueWasWrittenToSheet($fileName, 1, 0);
         $this->assertValueWasWrittenToSheet($fileName, 1, 10.2);
-        $this->assertValueWasWrittenToSheet($fileName, 1, '2020-03-04T05:06:07Z');
+        $this->assertValueWasWrittenToSheet($fileName, 1, '2020-03-04T05:06:07');
         $this->assertValueWasWrittenToSheet($fileName, 1, 'P1DT23S');
+    }
+
+    #[DataProvider('provideAddRowShouldWriteDatesAsTheyAreInTheirTimeZoneCases')]
+    public function testAddRowShouldWriteDatesAsTheyAreInTheirTimeZone(DateTimeInterface $date, string $expectedValue): void
+    {
+        $fileName = 'test_add_row_should_write_dates_as_they_are_in_their_time_zone.ods';
+        $this->writeToODSFile([Row::fromValues([$date])], $fileName);
+
+        /** @var DOMElement $sheetXmlNode */
+        $sheetXmlNode = $this->getSheetXmlNode($fileName, 1);
+        $cellNode = $sheetXmlNode->getElementsByTagName('table-cell')->item(0);
+
+        self::assertInstanceOf(DOMElement::class, $cellNode);
+        self::assertSame($expectedValue, $cellNode->getAttribute('office:date-value'));
+        self::assertSame($expectedValue, $cellNode->textContent);
+    }
+
+    public static function provideAddRowShouldWriteDatesAsTheyAreInTheirTimeZoneCases(): iterable
+    {
+        return [
+            'UTC' => [new DateTimeImmutable('2025-01-01', new DateTimeZone('UTC')), '2025-01-01T00:00:00'],
+            'east of UTC, winter' => [new DateTimeImmutable('2025-01-01', new DateTimeZone('Europe/Rome')), '2025-01-01T00:00:00'],
+            'east of UTC, summer' => [new DateTime('2025-07-01 09:30:15', new DateTimeZone('Europe/Rome')), '2025-07-01T09:30:15'],
+            'west of UTC' => [new DateTimeImmutable('2025-12-31 20:00:00', new DateTimeZone('America/New_York')), '2025-12-31T20:00:00'],
+        ];
     }
 
     #[DataProvider('provideAddRowShouldUseNumberColumnsRepeatedForRepeatedValuesCases')]
