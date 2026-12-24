@@ -47,6 +47,24 @@ final class XLSXTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideEscapeExceptCarriageReturnsCases')]
+    public function testEscapeExceptCarriageReturns(string $stringToEscape, string $expectedEscapedString): void
+    {
+        self::assertSame($expectedEscapedString, (new XLSX())->escapeExceptCarriageReturns($stringToEscape));
+    }
+
+    public static function provideEscapeExceptCarriageReturnsCases(): iterable
+    {
+        return [
+            ['', ''],
+            ['A1<"b"', 'A1&lt;&quot;b&quot;'],
+            ["1+\r\n2", "1+\r\n2"],
+            ["\r1+\r\r2\r", "\r1+\r\r2\r"],
+            [\chr(4), '_x0004_'],
+            ['LEN("_x000D_")', 'LEN(&quot;_x005F_x000D_&quot;)'],
+        ];
+    }
+
     #[DataProvider('provideUnescapeCases')]
     public function testUnescape(string $stringToUnescape, string $expectedUnescapedString): void
     {

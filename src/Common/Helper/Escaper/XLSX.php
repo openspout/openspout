@@ -125,6 +125,19 @@ final readonly class XLSX implements EscaperInterface
     }
 
     /**
+     * Escapes the given string like escape(), but keeps carriage returns as they are.
+     * This is for formulas and document properties, where "_x000D_" is not decoded.
+     *
+     * @param string $string The string to escape
+     *
+     * @return string The escaped string
+     */
+    public function escapeExceptCarriageReturns(string $string): string
+    {
+        return implode("\r", array_map($this->escape(...), explode("\r", $string)));
+    }
+
+    /**
      * Unescapes the given string to make it compatible with XLSX.
      *
      * @param string $string The string to unescape
