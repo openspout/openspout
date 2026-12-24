@@ -25,12 +25,15 @@ final class ODSTest extends TestCase
     {
         return [
             ['test', 'test'],
-            ['carl\'s "pokemon"', 'carl&#039;s &quot;pokemon&quot;'],
+            ['carl\'s "pokemon"', 'carl&apos;s &quot;pokemon&quot;'],
             ["\n", "\n"],
             ["\r", "\r"],
             ["\t", "\t"],
             ["\v", '�'],
             ["\f", '�'],
+            ["\u{FFFE}", '�'],
+            ["\u{FFFF}", '�'],
+            ["\u{85}", "\u{85}"],
         ];
     }
 }
