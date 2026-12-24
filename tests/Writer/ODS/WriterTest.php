@@ -230,6 +230,36 @@ final class WriterTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideAddRowShouldKeepTheFractionalSecondsOfIntervalsCases')]
+    public function testAddRowShouldKeepTheFractionalSecondsOfIntervals(DateInterval $interval, string $expectedValue): void
+    {
+        $fileName = 'test_add_row_should_keep_the_fractional_seconds_of_intervals.ods';
+        $this->writeToODSFile([Row::fromValues([$interval])], $fileName);
+
+        /** @var DOMElement $sheetXmlNode */
+        $sheetXmlNode = $this->getSheetXmlNode($fileName, 1);
+        $cellNode = $sheetXmlNode->getElementsByTagName('table-cell')->item(0);
+
+        self::assertInstanceOf(DOMElement::class, $cellNode);
+        self::assertSame($expectedValue, $cellNode->getAttribute('office:time-value'));
+        self::assertSame($expectedValue, $cellNode->textContent);
+    }
+
+    public static function provideAddRowShouldKeepTheFractionalSecondsOfIntervalsCases(): iterable
+    {
+        $start = new DateTimeImmutable('2025-01-01 00:00:00', new DateTimeZone('UTC'));
+
+        return [
+            'fraction only' => [$start->diff($start->modify('+250 milliseconds')), 'PT0.25S'],
+            'negative' => [$start->diff($start->modify('-250 milliseconds')), '-PT0.25S'],
+            'all the microseconds' => [$start->diff($start->modify('+1 second +249 microseconds')), 'PT1.000249S'],
+            'whole tens of seconds' => [$start->diff($start->modify('+10 seconds +500 milliseconds')), 'PT10.5S'],
+            'no seconds' => [$start->diff($start->modify('+1 day +2 hours +500 milliseconds')), 'P1DT2H0.5S'],
+            'no fraction' => [$start->diff($start->modify('+30 seconds')), 'PT30S'],
+            'negative fraction, which a duration cannot have' => [DateInterval::createFromDateString('-250 milliseconds'), 'PT0S'],
+        ];
+    }
+
     public function testAddRowShouldSupportMultipleTypesOfData(): void
     {
         $fileName = 'test_add_row_should_support_multiple_types_of_data.ods';
