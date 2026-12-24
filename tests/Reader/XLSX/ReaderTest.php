@@ -561,6 +561,54 @@ final class ReaderTest extends TestCase
         ], $allRows);
     }
 
+    public function testReadShouldNotPreserveEmptyRowsUpToAnIndexBeyondMaxRows(): void
+    {
+        $reader = new Reader(new Options(SHOULD_PRESERVE_EMPTY_ROWS: true));
+        $reader->open(TestUsingResource::getResourcePath('attack_row_index.xlsx'));
+
+        $rows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $rowIndex => $row) {
+                $rows[$rowIndex] = $row->toArray();
+                if ($rowIndex >= 10) {
+                    break 2;
+                }
+            }
+        }
+        $reader->close();
+
+        self::assertSame([
+            1 => ['foo'],
+            2 => [],
+            3 => ['bar'],
+            // r="1048577"
+            4 => ['baz'],
+            // r="2000000000"
+            5 => ['qux'],
+            // r="99999999999999999999"
+            6 => ['quux'],
+        ], $rows);
+    }
+
+    public function testReadShouldPreserveEmptyRowsUpToMaxRows(): void
+    {
+        $reader = new Reader(new Options(SHOULD_PRESERVE_EMPTY_ROWS: true));
+        $reader->open(TestUsingResource::getResourcePath('sheet_with_last_excel_row.xlsx'));
+
+        $numRows = 0;
+        $lastRow = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                ++$numRows;
+                $lastRow = $row->toArray();
+            }
+        }
+        $reader->close();
+
+        self::assertSame(RowIterator::MAX_ROWS_EXCEL, $numRows);
+        self::assertSame(['bar'], $lastRow);
+    }
+
     public function testReadShouldKeepEmptyCellsAtTheEndIfDimensionsAndNarrowerSpansSpecified(): void
     {
         $allRows = $this->getAllRowsForFile('sheet_with_dimensions_and_narrower_spans_and_empty_cells.xlsx');
