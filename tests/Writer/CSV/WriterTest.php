@@ -131,13 +131,17 @@ final class WriterTest extends TestCase
 
     public function testWriteShouldSupportDateTimeIntervalValues(): void
     {
+        $interval = new DateInterval('P2Y3M10DT2H10M15S');
+        $negativeInterval = clone $interval;
+        $negativeInterval->invert = 1;
+
         $allRows = [
-            Row::fromValues([new DateInterval('P2Y3M10DT2H10M15S')]),
+            Row::fromValues([$interval, $negativeInterval]),
         ];
         $writtenContent = $this->writeToCsvFileAndReturnWrittenContent($allRows, 'csv_with_dateinterval_values.csv');
         $writtenContent = $this->trimWrittenContent($writtenContent);
 
-        self::assertSame('P2Y3M10DT2H10M15S0F', $writtenContent);
+        self::assertSame('P2Y3M10DT2H10M15S0F,-P2Y3M10DT2H10M15S0F', $writtenContent);
     }
 
     public function testWriteShouldSupportFormulaLikeContent(): void
