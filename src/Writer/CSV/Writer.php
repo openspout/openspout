@@ -65,7 +65,7 @@ final class Writer extends AbstractWriter
             } elseif ($cell instanceof Cell\DateTimeCell) {
                 $cells[] = $cell->getValue()->format(DATE_ATOM);
             } elseif ($cell instanceof Cell\DateIntervalCell) {
-                $cells[] = $cell->getValue()->format('P%yY%mM%dDT%hH%iM%sS%fF');
+                $cells[] = $cell->getValue()->format('%rP%yY%mM%dDT%hH%iM%sS%fF');
             } else {
                 throw new UnsupportedTypeException(\sprintf('%s is not supported in CSV format.', $cell::class));
             }
