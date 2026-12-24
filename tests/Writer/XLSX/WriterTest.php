@@ -255,6 +255,7 @@ final class WriterTest extends TestCase
             properties: new Properties(
                 customProperties: [
                     'test' => 'Test',
+                    '2024' => 'Numeric name',
                 ]
             ),
         );
@@ -266,6 +267,7 @@ final class WriterTest extends TestCase
         $xmlContents = file_get_contents('zip://'.$pathToWorkbookFile);
         self::assertNotFalse($xmlContents);
         self::assertStringContainsString('<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="test"><vt:lpwstr>Test</vt:lpwstr></property>', $xmlContents);
+        self::assertStringContainsString('<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="3" name="2024"><vt:lpwstr>Numeric name</vt:lpwstr></property>', $xmlContents);
 
         $contentTypesXmlContents = file_get_contents('zip://'.$resourcePath.'#[Content_Types].xml');
         self::assertNotFalse($contentTypesXmlContents);
