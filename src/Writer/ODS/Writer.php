@@ -43,12 +43,13 @@ final class Writer extends AbstractWriterMultiSheets
     {
         $workbook = new Workbook();
 
-        $fileSystemHelper = new FileSystemHelper($this->options->getTempFolder(), new ZipHelper(), $this->creator);
+        $escaper = new ODS();
+        $fileSystemHelper = new FileSystemHelper($this->options->getTempFolder(), new ZipHelper(), $this->creator, $escaper);
         $fileSystemHelper->createBaseFilesAndFolders();
 
         $styleMerger = new StyleMerger();
         $styleManager = new StyleManager(new StyleRegistry($this->options->DEFAULT_ROW_STYLE), $this->options);
-        $worksheetManager = new WorksheetManager($styleManager, $styleMerger, new ODS());
+        $worksheetManager = new WorksheetManager($styleManager, $styleMerger, $escaper);
 
         return new WorkbookManager(
             $workbook,

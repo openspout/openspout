@@ -205,6 +205,7 @@ final class WriterTest extends TestCase
         $properties = new Properties(
             customProperties: [
                 'test' => 'Test',
+                '2024' => 'Numeric name',
             ]
         );
 
@@ -219,6 +220,7 @@ final class WriterTest extends TestCase
         $xmlContents = file_get_contents('zip://'.$pathToWorkbookFile);
         self::assertNotFalse($xmlContents);
         self::assertStringContainsString('<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="test"><vt:lpwstr>Test</vt:lpwstr></property>', $xmlContents);
+        self::assertStringContainsString('<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="3" name="2024"><vt:lpwstr>Numeric name</vt:lpwstr></property>', $xmlContents);
 
         $contentTypesXmlContents = file_get_contents('zip://'.$resourcePath.'#[Content_Types].xml');
         self::assertNotFalse($contentTypesXmlContents);
@@ -227,6 +229,54 @@ final class WriterTest extends TestCase
         $relsXmlContents = file_get_contents('zip://'.$resourcePath.'#_rels/.rels');
         self::assertNotFalse($relsXmlContents);
         self::assertStringContainsString('<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>', $relsXmlContents);
+    }
+
+    public function testSetPropertiesEscapesXmlSpecialCharacters(): void
+    {
+        $fileName = 'test_set_properties_escapes_xml_special_characters.xlsx';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+
+        $properties = new Properties(
+            'Title & <1>',
+            'Subject & <2>',
+            'Application & <3>',
+            'Creator & <4>',
+            'Last Modified By & <5>',
+            'Keywords & <6>',
+            'Description & <7>',
+            'Category & <8>',
+            'Language & <9>',
+            ['Name "&" <10>' => 'Value & <11>'],
+        );
+
+        $options = new Options();
+        $options->setTempFolder((new TestUsingResource())->getTempFolderPath());
+        $options->setProperties($properties);
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+        $writer->close();
+
+        $appXmlContents = file_get_contents('zip://'.$resourcePath.'#docProps/app.xml');
+        self::assertNotFalse($appXmlContents);
+        self::assertNotFalse(simplexml_load_string($appXmlContents));
+        self::assertStringContainsString('<Application>Application &amp; &lt;3&gt;</Application>', $appXmlContents);
+
+        $coreXmlContents = file_get_contents('zip://'.$resourcePath.'#docProps/core.xml');
+        self::assertNotFalse($coreXmlContents);
+        self::assertNotFalse(simplexml_load_string($coreXmlContents));
+        self::assertStringContainsString('<dc:title>Title &amp; &lt;1&gt;</dc:title>', $coreXmlContents);
+        self::assertStringContainsString('<dc:subject>Subject &amp; &lt;2&gt;</dc:subject>', $coreXmlContents);
+        self::assertStringContainsString('<dc:creator>Creator &amp; &lt;4&gt;</dc:creator>', $coreXmlContents);
+        self::assertStringContainsString('<cp:lastModifiedBy>Last Modified By &amp; &lt;5&gt;</cp:lastModifiedBy>', $coreXmlContents);
+        self::assertStringContainsString('<cp:keywords>Keywords &amp; &lt;6&gt;</cp:keywords>', $coreXmlContents);
+        self::assertStringContainsString('<dc:description>Description &amp; &lt;7&gt;</dc:description>', $coreXmlContents);
+        self::assertStringContainsString('<cp:category>Category &amp; &lt;8&gt;</cp:category>', $coreXmlContents);
+        self::assertStringContainsString('<dc:language>Language &amp; &lt;9&gt;</dc:language>', $coreXmlContents);
+
+        $customXmlContents = file_get_contents('zip://'.$resourcePath.'#docProps/custom.xml');
+        self::assertNotFalse($customXmlContents);
+        self::assertNotFalse(simplexml_load_string($customXmlContents));
+        self::assertStringContainsString('name="Name &quot;&amp;&quot; &lt;10&gt;"><vt:lpwstr>Value &amp; &lt;11&gt;</vt:lpwstr>', $customXmlContents);
     }
 
     public function testAddRowShouldWriteGivenDataToSheetUsingInlineStrings(): void
