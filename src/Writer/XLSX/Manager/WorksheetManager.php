@@ -219,7 +219,7 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
      */
     private function getCellXMLFragmentForFormula(Cell\FormulaCell $cell): string
     {
-        $formulaXML = '<f>'.$this->stringsEscaper->escape(substr($cell->getValue(), 1)).'</f>';
+        $formulaXML = '<f>'.$this->stringsEscaper->escapeExceptCarriageReturns(substr($cell->getValue(), 1)).'</f>';
         $computedValue = $cell->getComputedValue();
 
         if (\is_int($computedValue) || (\is_float($computedValue) && is_finite($computedValue))) {

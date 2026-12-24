@@ -891,7 +891,7 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
      */
     private function escapeProperty(int|string|null $value): string
     {
-        return $this->escaper->escape((string) $value);
+        return $this->escaper->escapeExceptCarriageReturns((string) $value);
     }
 
     /**
