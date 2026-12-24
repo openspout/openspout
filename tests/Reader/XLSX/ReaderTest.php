@@ -422,6 +422,18 @@ final class ReaderTest extends TestCase
         self::assertSame($expectedRows, $allRows);
     }
 
+    public function testReadShouldCapSpansToMaxColumns(): void
+    {
+        $allRows = $this->getAllRowsForFile('attack_row_spans.xlsx');
+
+        self::assertSame([
+            // spans="1:100000000"
+            ['foo', ...array_fill(0, RowIterator::MAX_COLUMNS_EXCEL - 1, '')],
+            // spans="1:-1"
+            ['bar'],
+        ], $allRows);
+    }
+
     public function testReadShouldKeepEmptyCellsAtTheEndIfNoDimensionsButSpansSpecified(): void
     {
         $allRows = $this->getAllRowsForFile('sheet_without_dimensions_and_empty_cells.xlsx');
