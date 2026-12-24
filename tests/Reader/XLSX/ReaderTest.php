@@ -313,6 +313,32 @@ final class ReaderTest extends TestCase
         ], $allRows[3]);
     }
 
+    public function testReadShouldKeepTheFractionalSecondsOfDurations(): void
+    {
+        // The cells of each row have the same value and these formats:
+        // "[h]:mm:ss", "[h]:mm:ss.000", "[mm]:ss.0", "[s].00", "[h]:mm:ss.00;@"
+        $fileName = 'sheet_with_durations_with_fractional_seconds.xlsx';
+
+        $intervals = [];
+        foreach ($this->getAllRowsForFile($fileName) as $row) {
+            foreach ($row as $value) {
+                self::assertInstanceOf(DateInterval::class, $value);
+                $intervals[] = $value->format('%r%h:%I:%S.%F');
+            }
+        }
+        self::assertSame([
+            ...array_fill(0, 5, '1:30:00.760000'),
+            ...array_fill(0, 5, '-0:00:01.260000'),
+            ...array_fill(0, 5, '0:01:00.000000'), // 59.9996 seconds
+        ], $intervals);
+
+        self::assertSame([
+            ['1:30:01', '1:30:00.760', '90:00.8', '5400.76', '1:30:00.76'],
+            ['-0:00:01', '-0:00:01.260', '-00:01.3', '-1.26', '-0:00:01.26'],
+            ['0:01:00', '0:01:00.000', '01:00.0', '60.00', '0:01:00.00'],
+        ], $this->getAllRowsForFile($fileName, ['SHOULD_FORMAT_DATES' => true]));
+    }
+
     public function testReadShouldSupportDurationFormatsWithSeveralSections(): void
     {
         $allRows = $this->getAllRowsForFile('sheet_with_duration_formats_with_several_sections.xlsx');
