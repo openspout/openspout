@@ -223,12 +223,16 @@ final readonly class CellValueFormatter
 
     private function formatExcelDateIntervalValue(float $nodeValue, string $excelFormat): DateInterval|string
     {
-        $dateInterval = DateIntervalFormatHelper::createDateIntervalFromHours($nodeValue);
         if ($this->shouldFormatDates) {
+            $dateInterval = DateIntervalFormatHelper::createDateIntervalFromHours(
+                $nodeValue,
+                DateIntervalFormatHelper::getNumDecimals($excelFormat),
+            );
+
             return DateIntervalFormatHelper::formatDateInterval($dateInterval, $excelFormat);
         }
 
-        return $dateInterval;
+        return DateIntervalFormatHelper::createDateIntervalFromHours($nodeValue);
     }
 
     /**

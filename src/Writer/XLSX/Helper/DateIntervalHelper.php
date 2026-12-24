@@ -30,7 +30,7 @@ final readonly class DateIntervalHelper
             : $interval->y * 365.25 + $interval->m * 30.437 + $interval->d;
         $days += $interval->h / 24
             + $interval->i / 24 / 60
-            + $interval->s / 24 / 60 / 60;
+            + ($interval->s + $interval->f) / 24 / 60 / 60;
 
         if (1 === $interval->invert) {
             $days *= -1;
