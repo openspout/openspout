@@ -106,7 +106,13 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
             $cell = $cells[$currentCellIndex];
             $nextCell = $cells[$nextCellIndex] ?? null;
 
-            if (null === $nextCell || $cell->getValue() !== $nextCell->getValue() || $cell->style !== $nextCell->style) {
+            if (
+                null === $nextCell
+                || $cell instanceof Cell\FormulaCell
+                || $nextCell instanceof Cell\FormulaCell
+                || $cell->getValue() !== $nextCell->getValue()
+                || $cell->style !== $nextCell->style
+            ) {
                 $styleId = $this->styleManager->registerCellStyle($cell);
 
                 $data .= $this->getCellXMLWithStyle($cell, $styleId, $currentCellIndex, $nextCellIndex);
@@ -172,6 +178,18 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
 
         if (1 !== $numTimesValueRepeated) {
             $data .= ' table:number-columns-repeated="'.$numTimesValueRepeated.'"';
+        }
+
+        if ($cell instanceof Cell\FormulaCell) {
+            // the "msoxl" namespace is for formulas in the Excel syntax, the same one the XLSX writer uses
+            $data .= ' table:formula="msoxl:'.$this->stringsEscaper->escape($cell->getValue()).'"';
+
+            // the computed value, when given, is written like the value of any other cell
+            $computedValue = $cell->getComputedValue();
+            if (\is_float($computedValue) && !is_finite($computedValue)) {
+                $computedValue = null;
+            }
+            $cell = Cell::fromValue($computedValue, detectFormulas: false);
         }
 
         if ($cell instanceof Cell\StringCell) {
