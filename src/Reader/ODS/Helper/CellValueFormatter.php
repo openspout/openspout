@@ -163,8 +163,7 @@ final readonly class CellValueFormatter
 
         if ($this->shouldFormatDates) {
             // The date is already formatted in the "p" tag
-            $nodeWithValueAlreadyFormatted = $this->getParagraphs($node)[0];
-            $cellValue = $nodeWithValueAlreadyFormatted->nodeValue;
+            $cellValue = $this->getFormattedText($node, self::XML_ATTRIBUTE_DATE_VALUE);
         } else {
             // otherwise, get it from the "date-value" attribute
             $nodeValue = $node->getAttribute(self::XML_ATTRIBUTE_DATE_VALUE);
@@ -195,8 +194,7 @@ final readonly class CellValueFormatter
 
         if ($this->shouldFormatDates) {
             // The date is already formatted in the "p" tag
-            $nodeWithValueAlreadyFormatted = $this->getParagraphs($node)[0];
-            $cellValue = $nodeWithValueAlreadyFormatted->nodeValue;
+            $cellValue = $this->getFormattedText($node, self::XML_ATTRIBUTE_TIME_VALUE);
         } else {
             // otherwise, get it from the "time-value" attribute
             $nodeValue = $node->getAttribute(self::XML_ATTRIBUTE_TIME_VALUE);
@@ -275,6 +273,16 @@ final readonly class CellValueFormatter
     {
         // percentages are formatted like floats
         return $this->formatFloatCellValue($node);
+    }
+
+    /**
+     * Returns the text shown in the cell. This text is optional, so use the raw value of the attribute without it.
+     */
+    private function getFormattedText(DOMElement $node, string $valueAttribute): string
+    {
+        $paragraphs = $this->getParagraphs($node);
+
+        return [] === $paragraphs ? $node->getAttribute($valueAttribute) : $paragraphs[0]->textContent;
     }
 
     /**
