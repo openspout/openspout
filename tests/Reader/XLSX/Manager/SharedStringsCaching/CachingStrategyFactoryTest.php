@@ -29,11 +29,16 @@ final class CachingStrategyFactoryTest extends TestCase
     {
         return [
             [null, '-1', FileBasedStrategy::class],
+            [-1, '-1', FileBasedStrategy::class],
+            [0, '-1', InMemoryStrategy::class],
+            [CachingStrategyFactory::MAX_NUM_STRINGS_PER_TEMP_FILE - 1, '-1', InMemoryStrategy::class],
             [CachingStrategyFactory::MAX_NUM_STRINGS_PER_TEMP_FILE, '-1', FileBasedStrategy::class],
             [CachingStrategyFactory::MAX_NUM_STRINGS_PER_TEMP_FILE + 10, '-1', FileBasedStrategy::class],
             [CachingStrategyFactory::MAX_NUM_STRINGS_PER_TEMP_FILE - 10, '-1', InMemoryStrategy::class],
             [10, (CachingStrategyFactory::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB * 10).'KB', FileBasedStrategy::class],
             [15, (CachingStrategyFactory::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB * 10).'KB', FileBasedStrategy::class],
+            [9, (CachingStrategyFactory::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB * 10).'KB', InMemoryStrategy::class],
+            [10, (CachingStrategyFactory::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB * 10 + 1).'KB', InMemoryStrategy::class],
             [5, (CachingStrategyFactory::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB * 10).'KB', InMemoryStrategy::class],
         ];
     }

@@ -84,6 +84,18 @@ final class ReaderTest extends TestCase
         self::assertSame($expectedRows, $allRows);
     }
 
+    public function testReadShouldKeepTheColumnsOfMergedCells(): void
+    {
+        $allRows = $this->getAllRowsForFile('sheet_with_merged_cells.ods');
+        $expectedRows = [
+            ['A1:C1', '', '', 'D1'],
+            ['A2:A3', 'B2', 'C2', 'D2'],
+            ['', 'B3', 'C3', 'D3'],
+            ['A4', 'B4', 'C4:D4', ''],
+        ];
+        self::assertSame($expectedRows, $allRows);
+    }
+
     /**
      * The files contain styles, different value types, gaps between cells,
      * repeated values, empty row, different number of cells per row.
@@ -196,6 +208,18 @@ final class ReaderTest extends TestCase
             ['ods--61', 'ods--62', 'ods--63'],
         ];
         self::assertSame($expectedRows, $allRows);
+    }
+
+    public function testReadShouldNotLeaveTheCellsOfSkippedRowsInTheNextRow(): void
+    {
+        $allRows = $this->getAllRowsForFile('sheet_with_empty_rows_and_several_empty_cells.ods');
+
+        self::assertSame([
+            ['A1', 'B1'],
+            // skipped row with 3 empty cells here
+            // skipped row with 2 empty cells here
+            ['A4', 'B4'],
+        ], $allRows);
     }
 
     public function testReadShouldReturnEmptyLinesIfShouldPreserveEmptyRowsSet(): void
