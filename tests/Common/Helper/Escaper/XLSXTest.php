@@ -38,6 +38,10 @@ final class XLSXTest extends TestCase
             ['control\'s '.\chr(21).' "character"', 'control\'s _x0015_ &quot;character&quot;'],
             ["a\u{FFFE}b", 'a_xFFFE_b'],
             ["\u{FFFF}", '_xFFFF_'],
+            ['_x004a_', '_x005F_x004a_'],
+            ['_x00Af_', '_x005F_x00Af_'],
+            ['_x0041_x0007_', '_x005F_x0041_x005F_x0007_'],
+            ['_x005F_x0041_', '_x005F_x005F_x005F_x0041_'],
             ['_xFFFE_', '_x005F_xFFFE_'],
             ['_x000D_', '_x005F_x000D_'],
         ];
@@ -70,6 +74,10 @@ final class XLSXTest extends TestCase
             ['control&#039;s _x0015_ &quot;character&quot;', 'control&#039;s '.\chr(21).' &quot;character&quot;'],
             ['a_xFFFE_b', "a\u{FFFE}b"],
             ['_xFFFF_', "\u{FFFF}"],
+            ['_x005F_x004a_', '_x004a_'],
+            ['_x005F_x00Af_', '_x00Af_'],
+            ['_x005F_x0041_x005F_x0007_', '_x0041_x0007_'],
+            ['_x005F_x005F_x005F_x0041_', '_x005F_x0041_'],
             ['_x005F_xFFFE_', '_xFFFE_'],
         ];
     }

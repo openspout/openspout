@@ -108,7 +108,11 @@ final readonly class DateFormatHelper
             $transformedPart = strtolower($dateFormatPart);
 
             // Apply general transformation first...
-            $transformedPart = strtr($transformedPart, self::excelDateFormatToPHPDateFormatMapping[self::KEY_GENERAL]);
+            $generalMapping = self::excelDateFormatToPHPDateFormatMapping[self::KEY_GENERAL];
+            if (str_contains($dateFormatPart, 'am/pm')) {
+                $generalMapping['am/pm'] = 'a'; // Lowercase "am/pm" shows a lowercase "am" or "pm"
+            }
+            $transformedPart = strtr($transformedPart, $generalMapping);
 
             // ... then apply hour transformation, for 12-hour or 24-hour format
             if ($has12HourFormatMarker) {
