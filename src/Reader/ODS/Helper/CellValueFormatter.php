@@ -202,7 +202,10 @@ final readonly class CellValueFormatter
             $nodeValue = $node->getAttribute(self::XML_ATTRIBUTE_TIME_VALUE);
 
             try {
-                $cellValue = new DateInterval($nodeValue);
+                // A negative duration starts with a minus sign, which DateInterval doesn't support
+                $isNegative = str_starts_with($nodeValue, '-');
+                $cellValue = new DateInterval($isNegative ? substr($nodeValue, 1) : $nodeValue);
+                $cellValue->invert = (int) $isNegative;
             } catch (Exception $previous) {
                 throw new InvalidValueException($nodeValue, '', 0, $previous);
             }

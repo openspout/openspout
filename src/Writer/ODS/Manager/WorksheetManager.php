@@ -204,6 +204,9 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
             static $f = ['M0S', 'H0M', 'DT0H', 'M0D', 'Y0M', 'P0Y', 'Y0M', 'P0M'];
             static $r = ['M', 'H', 'DT', 'M', 'Y0M', 'P', 'Y', 'P'];
             $value = rtrim(str_replace($f, $r, $cell->getValue()->format('P%yY%mM%dDT%hH%iM%sS')), 'PT') ?: 'PT0S';
+            if (1 === $cell->getValue()->invert && 'PT0S' !== $value) {
+                $value = '-'.$value;
+            }
             $data .= ' office:value-type="time" office:time-value="'.$value.'">';
             $data .= '<text:p>'.$value.'</text:p>';
             $data .= '</table:table-cell>';

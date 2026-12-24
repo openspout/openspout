@@ -202,6 +202,34 @@ final class WriterTest extends TestCase
         }
     }
 
+    #[DataProvider('provideAddRowShouldKeepTheSignOfIntervalsCases')]
+    public function testAddRowShouldKeepTheSignOfIntervals(string $duration, bool $isNegative, string $expectedValue): void
+    {
+        $interval = new DateInterval($duration);
+        $interval->invert = (int) $isNegative;
+
+        $fileName = 'test_add_row_should_keep_the_sign_of_intervals.ods';
+        $this->writeToODSFile([Row::fromValues([$interval])], $fileName);
+
+        /** @var DOMElement $sheetXmlNode */
+        $sheetXmlNode = $this->getSheetXmlNode($fileName, 1);
+        $cellNode = $sheetXmlNode->getElementsByTagName('table-cell')->item(0);
+
+        self::assertInstanceOf(DOMElement::class, $cellNode);
+        self::assertSame($expectedValue, $cellNode->getAttribute('office:time-value'));
+        self::assertSame($expectedValue, $cellNode->textContent);
+    }
+
+    public static function provideAddRowShouldKeepTheSignOfIntervalsCases(): iterable
+    {
+        return [
+            'positive' => ['P1DT2H', false, 'P1DT2H'],
+            'negative' => ['P1DT2H', true, '-P1DT2H'],
+            'zero' => ['PT0S', false, 'PT0S'],
+            'negative zero' => ['PT0S', true, 'PT0S'],
+        ];
+    }
+
     public function testAddRowShouldSupportMultipleTypesOfData(): void
     {
         $fileName = 'test_add_row_should_support_multiple_types_of_data.ods';
