@@ -68,36 +68,30 @@ final readonly class CachingStrategyFactory implements CachingStrategyFactoryInt
      */
     public function createBestCachingStrategy(?int $sharedStringsUniqueCount, string $tempFolder): CachingStrategyInterface
     {
-        if ($this->isInMemoryStrategyUsageSafe($sharedStringsUniqueCount)) {
-            return new InMemoryStrategy();
+        $maxNumStringsInMemory = $this->getMaxNumStringsInMemory();
+
+        // if the number of shared strings is unknown, do not use "in memory" strategy
+        if (null !== $sharedStringsUniqueCount && $sharedStringsUniqueCount >= 0 && $sharedStringsUniqueCount <= $maxNumStringsInMemory) {
+            // The count comes from the file and can't be trusted: the strategy enforces the limit on the actual strings
+            return new InMemoryStrategy($maxNumStringsInMemory, $tempFolder, self::MAX_NUM_STRINGS_PER_TEMP_FILE);
         }
 
         return new FileBasedStrategy($tempFolder, self::MAX_NUM_STRINGS_PER_TEMP_FILE);
     }
 
     /**
-     * Returns whether it is safe to use in-memory caching, given the number of unique shared strings
-     * and the amount of memory available.
-     *
-     * @param null|int $sharedStringsUniqueCount Number of unique shared strings (NULL if unknown)
+     * Returns how many shared strings can safely be cached in memory, given the amount of memory available.
      */
-    private function isInMemoryStrategyUsageSafe(?int $sharedStringsUniqueCount): bool
+    private function getMaxNumStringsInMemory(): int
     {
-        // if the number of shared strings in unknown, do not use "in memory" strategy
-        if (null === $sharedStringsUniqueCount) {
-            return false;
-        }
-
         $memoryAvailable = $this->memoryLimit->getMemoryLimitInKB();
 
         if (-1 === (int) $memoryAvailable) {
             // if cannot get memory limit or if memory limit set as unlimited, don't trust and play safe
-            $isInMemoryStrategyUsageSafe = ($sharedStringsUniqueCount < self::MAX_NUM_STRINGS_PER_TEMP_FILE);
-        } else {
-            $memoryNeeded = $sharedStringsUniqueCount * self::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB;
-            $isInMemoryStrategyUsageSafe = ($memoryAvailable > $memoryNeeded);
+            return self::MAX_NUM_STRINGS_PER_TEMP_FILE - 1;
         }
 
-        return $isInMemoryStrategyUsageSafe;
+        // the strings must need less memory than the amount available
+        return (int) ceil($memoryAvailable / self::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB) - 1;
     }
 }

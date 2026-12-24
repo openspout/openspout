@@ -313,6 +313,35 @@ final class ReaderTest extends TestCase
         ], $allRows[3]);
     }
 
+    public function testReadShouldSupportDurationFormatsWithSeveralSections(): void
+    {
+        $allRows = $this->getAllRowsForFile('sheet_with_duration_formats_with_several_sections.xlsx');
+
+        $negativeInterval = new DateInterval('PT6H0M0S');
+        $negativeInterval->invert = 1;
+
+        // "[h]:mm:ss;@", "[h]:mm;@", "[mm]:ss;@", "[h]:mm;[Red]-[h]:mm", "yyyy-mm-dd;@"
+        $expectedRows = [
+            [...array_fill(0, 4, new DateInterval('PT37H30M55S')), new DateTimeImmutable('2024-01-15 00:00:00')],
+            [...array_fill(0, 4, $negativeInterval), new DateTimeImmutable('2024-01-15 00:00:00')],
+        ];
+        self::assertEquals($expectedRows, $allRows);
+    }
+
+    public function testReadShouldFormatDurationFormatsWithSeveralSectionsIfSpecified(): void
+    {
+        $allRows = $this->getAllRowsForFile('sheet_with_duration_formats_with_several_sections.xlsx', [
+            'SHOULD_FORMAT_DATES' => true,
+        ]);
+
+        // "[h]:mm:ss;@", "[h]:mm;@", "[mm]:ss;@", "[h]:mm;[Red]-[h]:mm", "yyyy-mm-dd;@"
+        $expectedRows = [
+            ['37:30:55', '37:30', '2250:55', '37:30', '2024-01-15'],
+            ['-6:00:00', '-6:00', '-360:00', '-6:00', '2024-01-15'],
+        ];
+        self::assertSame($expectedRows, $allRows);
+    }
+
     public function testReadShouldSupportNumericTimestampFormattedDifferentlyAsDate(): void
     {
         // make sure dates are always created with the same timezone
@@ -559,6 +588,54 @@ final class ReaderTest extends TestCase
             // spans="1:-1"
             ['bar'],
         ], $allRows);
+    }
+
+    public function testReadShouldNotPreserveEmptyRowsUpToAnIndexBeyondMaxRows(): void
+    {
+        $reader = new Reader(new Options(SHOULD_PRESERVE_EMPTY_ROWS: true));
+        $reader->open(TestUsingResource::getResourcePath('attack_row_index.xlsx'));
+
+        $rows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $rowIndex => $row) {
+                $rows[$rowIndex] = $row->toArray();
+                if ($rowIndex >= 10) {
+                    break 2;
+                }
+            }
+        }
+        $reader->close();
+
+        self::assertSame([
+            1 => ['foo'],
+            2 => [],
+            3 => ['bar'],
+            // r="1048577"
+            4 => ['baz'],
+            // r="2000000000"
+            5 => ['qux'],
+            // r="99999999999999999999"
+            6 => ['quux'],
+        ], $rows);
+    }
+
+    public function testReadShouldPreserveEmptyRowsUpToMaxRows(): void
+    {
+        $reader = new Reader(new Options(SHOULD_PRESERVE_EMPTY_ROWS: true));
+        $reader->open(TestUsingResource::getResourcePath('sheet_with_last_excel_row.xlsx'));
+
+        $numRows = 0;
+        $lastRow = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                ++$numRows;
+                $lastRow = $row->toArray();
+            }
+        }
+        $reader->close();
+
+        self::assertSame(RowIterator::MAX_ROWS_EXCEL, $numRows);
+        self::assertSame(['bar'], $lastRow);
     }
 
     public function testReadShouldKeepEmptyCellsAtTheEndIfDimensionsAndNarrowerSpansSpecified(): void

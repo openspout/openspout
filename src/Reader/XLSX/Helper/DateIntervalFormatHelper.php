@@ -57,15 +57,18 @@ final readonly class DateIntervalFormatHelper
 
     public static function isDurationFormat(string $excelFormat): bool
     {
-        // Only consider formats with leading brackets as valid duration formats (e.g. "[hh]:mm", "[mm]:ss", etc.):
-        return 1 === preg_match('/^(\[hh?](:mm(:ss)?)?|\[mm?](:ss)?|\[ss?])$/', $excelFormat);
+        // Only consider formats with leading brackets as valid duration formats (e.g. "[hh]:mm", "[mm]:ss", etc.).
+        // Only the first section counts, other sections may follow after a ";" (e.g. "[h]:mm:ss;@").
+        // See §18.8.31 of ECMA-376 for more detail.
+        return 1 === preg_match('/^(\[hh?](:mm(:ss)?)?|\[mm?](:ss)?|\[ss?])(;|$)/', $excelFormat);
     }
 
     public static function toPHPDateIntervalFormat(string $excelDateFormat, string &$startUnit): string
     {
         $startUnitStarted = false;
         $phpFormatParts = [];
-        $formatParts = explode(':', str_replace(['[', ']'], '', $excelDateFormat));
+        $firstSection = explode(';', $excelDateFormat, 2)[0];
+        $formatParts = explode(':', str_replace(['[', ']'], '', $firstSection));
         foreach ($formatParts as $formatPart) {
             if (false === $startUnitStarted) {
                 $startUnit = $formatPart;
