@@ -265,7 +265,9 @@ final class RowIterator implements RowIteratorInterface
 
         // if the fetched row is empty, and we don't want to preserve it...
         if (!$this->options->SHOULD_PRESERVE_EMPTY_ROWS && $isEmptyRow) {
-            // ... skip it
+            // ... skip it, without leaving its cells in the next row
+            $this->currentlyProcessedRow = new Row([]);
+
             return XMLProcessor::PROCESSING_CONTINUE;
         }
 
