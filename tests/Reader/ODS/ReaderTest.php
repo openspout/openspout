@@ -198,6 +198,18 @@ final class ReaderTest extends TestCase
         self::assertSame($expectedRows, $allRows);
     }
 
+    public function testReadShouldNotLeaveTheCellsOfSkippedRowsInTheNextRow(): void
+    {
+        $allRows = $this->getAllRowsForFile('sheet_with_empty_rows_and_several_empty_cells.ods');
+
+        self::assertSame([
+            ['A1', 'B1'],
+            // skipped row with 3 empty cells here
+            // skipped row with 2 empty cells here
+            ['A4', 'B4'],
+        ], $allRows);
+    }
+
     public function testReadShouldReturnEmptyLinesIfShouldPreserveEmptyRowsSet(): void
     {
         $allRows = $this->getAllRowsForFile('sheet_with_empty_rows.ods', false, true);
