@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OpenSpout\Reader\ODS\Helper;
 
+use DateInterval;
 use DOMDocument;
 use DOMElement;
 use OpenSpout\Common\Helper\Escaper\ODS;
@@ -69,6 +70,55 @@ final class CellValueFormatterTest extends TestCase
             'date' => ['office:value-type="date" office:date-value="2016-05-19"', '<text:p>05/19/2016</text:p>', '05/19/2016'],
             'time' => ['office:value-type="time" office:time-value="PT11H29M00S"', '<text:p>11:29</text:p>', '11:29'],
         ];
+    }
+
+    /**
+     * @throws InvalidValueException
+     */
+    #[DataProvider('provideTimeCases')]
+    public function testTime(string $timeValue, string $expectedValue): void
+    {
+        $numRepeatedSpacesLeft = 0;
+        $value = (new CellValueFormatter(false, new ODS()))->extractAndFormatNodeValue($this->getTimeNode($timeValue), $numRepeatedSpacesLeft);
+
+        self::assertInstanceOf(DateInterval::class, $value);
+        self::assertSame($expectedValue, $value->format('%r%y-%m-%d %h:%i:%s'));
+    }
+
+    public static function provideTimeCases(): iterable
+    {
+        return [
+            'positive' => ['P1DT2H', '0-0-1 2:0:0'],
+            'negative' => ['-P1DT2H', '-0-0-1 2:0:0'],
+            'negative, as written by LibreOffice' => ['-PT37H30M55S', '-0-0-0 37:30:55'],
+        ];
+    }
+
+    #[DataProvider('provideInvalidTimeCases')]
+    public function testInvalidTime(string $timeValue): void
+    {
+        $numRepeatedSpacesLeft = 0;
+
+        try {
+            (new CellValueFormatter(false, new ODS()))->extractAndFormatNodeValue($this->getTimeNode($timeValue), $numRepeatedSpacesLeft);
+            self::fail('An exception should have been thrown');
+        } catch (InvalidValueException $exception) {
+            self::assertSame($timeValue, $exception->getInvalidValue());
+        }
+    }
+
+    public static function provideInvalidTimeCases(): iterable
+    {
+        return [
+            'empty' => [''],
+            'minus sign only' => ['-'],
+            'two minus signs' => ['--P1D'],
+        ];
+    }
+
+    private function getTimeNode(string $timeValue): DOMElement
+    {
+        return $this->getNode("office:value-type=\"time\" office:time-value=\"{$timeValue}\"", '');
     }
 
     /**
