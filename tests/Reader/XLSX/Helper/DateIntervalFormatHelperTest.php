@@ -24,6 +24,12 @@ final class DateIntervalFormatHelperTest extends TestCase
     {
         self::assertFalse(DateIntervalFormatHelper::isDurationFormat('[hh]:mm:ssx'));
         self::assertFalse(DateIntervalFormatHelper::isDurationFormat('x[hh]:mm:ss'));
+        self::assertFalse(DateIntervalFormatHelper::isDurationFormat('yyyy-mm-dd;@'));
+        self::assertFalse(DateIntervalFormatHelper::isDurationFormat('h:mm:ss;@'));
+        self::assertFalse(DateIntervalFormatHelper::isDurationFormat('0.00;[h]:mm'));
+        // these semicolons are literals, not section separators
+        self::assertFalse(DateIntervalFormatHelper::isDurationFormat('[h]:mm\;'));
+        self::assertFalse(DateIntervalFormatHelper::isDurationFormat('[h]:mm";"'));
     }
 
     #[DataProvider('getExcelFormatsToPhpFormats')]
@@ -52,6 +58,11 @@ final class DateIntervalFormatHelperTest extends TestCase
             ['[m]:ss', '%r%i:%S'],
             ['[ss]', '%r%S'],
             ['[s]', '%r%s'],
+            ['[h]:mm:ss;@', '%r%h:%I:%S'],
+            ['[h]:mm;@', '%r%h:%I'],
+            ['[mm]:ss;@', '%r%I:%S'],
+            ['[h]:mm;[Red]-[h]:mm', '%r%h:%I'],
+            ['[hh]:mm:ss;-[hh]:mm:ss;0;@', '%r%H:%I:%S'],
         ];
     }
 
