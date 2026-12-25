@@ -66,16 +66,17 @@ final readonly class DateIntervalFormatHelper
     {
         // Only consider formats with leading brackets as valid duration formats (e.g. "[hh]:mm", "[mm]:ss", etc.).
         // The seconds can have up to 3 decimals (e.g. "[h]:mm:ss.000").
+        // The codes are case insensitive, LibreOffice uses "[HH]:MM:SS".
         // Only the first section counts, other sections may follow after a ";" (e.g. "[h]:mm:ss;@").
         // See §18.8.31 of ECMA-376 for more detail.
-        return 1 === preg_match('/^(\[hh?](:mm(:ss(\.0{1,3})?)?)?|\[mm?](:ss(\.0{1,3})?)?|\[ss?](\.0{1,3})?)(;|$)/', $excelFormat);
+        return 1 === preg_match('/^(\[hh?](:mm(:ss(\.0{1,3})?)?)?|\[mm?](:ss(\.0{1,3})?)?|\[ss?](\.0{1,3})?)(;|$)/i', $excelFormat);
     }
 
     public static function toPHPDateIntervalFormat(string $excelDateFormat, string &$startUnit): string
     {
         $startUnitStarted = false;
         $phpFormatParts = [];
-        $firstSection = explode(';', $excelDateFormat, 2)[0];
+        $firstSection = strtolower(explode(';', $excelDateFormat, 2)[0]);
         $numDecimals = self::getNumDecimals($excelDateFormat);
         if (0 < $numDecimals) {
             $firstSection = substr($firstSection, 0, -$numDecimals - 1);
