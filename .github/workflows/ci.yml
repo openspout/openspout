@@ -49,6 +49,9 @@ jobs:
           - "none"
         include:
             - os: "ubuntu-latest"
+              php-version: "8.3"
+              code-coverage: "none"
+            - os: "ubuntu-latest"
               php-version: "8.4"
               code-coverage: "pcov"
             - os: "ubuntu-latest"
