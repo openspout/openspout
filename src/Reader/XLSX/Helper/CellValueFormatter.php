@@ -185,9 +185,7 @@ final readonly class CellValueFormatter
      */
     private function formatStrCellValue(string $nodeValue): string
     {
-        $escapedCellValue = trim($nodeValue);
-
-        return $this->escaper->unescape($escapedCellValue);
+        return $this->escaper->unescape($nodeValue);
     }
 
     /**
