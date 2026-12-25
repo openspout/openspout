@@ -22,8 +22,6 @@ final readonly class DateFormatHelper
         self::KEY_GENERAL => [
             // Time
             'am/pm' => 'A',  // Uppercase Ante meridiem and Post meridiem
-            ':mm' => ':i', // Minutes with leading zeros - if preceded by a ":" (otherwise month)
-            'mm:' => 'i:', // Minutes with leading zeros - if followed by a ":" (otherwise month)
             'ss' => 's',  // Seconds, with leading zeros
             '.s' => '',   // Ignore (fractional seconds format does not exist in PHP)
 
@@ -94,6 +92,8 @@ final readonly class DateFormatHelper
         }, $dateFormat);
         \assert(null !== $dateFormat);
 
+        $dateFormat = self::transformMinutes($dateFormat);
+
         // Double quotes are used to escape characters that must not be interpreted.
         // For instance, ["Day " dd] should result in "Day 13" and we should not try to interpret "D", "a", "y"
         // By exploding the format string using double quote as a delimiter, we can get all parts
@@ -147,6 +147,29 @@ final readonly class DateFormatHelper
 
             return '\\'.implode('\\', $letters);
         }, $phpDateFormat);
+    }
+
+    /**
+     * "m" and "mm" are the minutes right after the hours or right before the seconds, otherwise the month.
+     * Only literals can be in between, like in [h:mm], [hh"h"mm] or [mm"m"ss].
+     */
+    private static function transformMinutes(string $dateFormat): string
+    {
+        // Quoted text is skipped, its letters are not date codes
+        $quotedText = '"[^"]*"(*SKIP)(*FAIL)|';
+        $literals = '(?:"[^"]*"|[^a-z"])*';
+
+        $dateFormat = preg_replace(
+            [
+                '/'.$quotedText.'(h'.$literals.')mm?(?!m)/i',
+                '/'.$quotedText.'(?<!m)mm?('.$literals.'s)/i',
+            ],
+            ['$1i', 'i$1'],
+            $dateFormat
+        );
+        \assert(null !== $dateFormat);
+
+        return $dateFormat;
     }
 
     /**

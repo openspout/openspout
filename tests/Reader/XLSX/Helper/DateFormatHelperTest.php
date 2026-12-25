@@ -70,6 +70,21 @@ final class DateFormatHelperTest extends TestCase
             // ... unless they are literals
             ['yyyy "[Red]"', 'Y \[\R\e\d\]'],
             ['\[yyyy\]', '[Y]'],
+            // "m" and "mm" are the minutes next to the hours or the seconds, even with literals in between
+            ['dd/mm/yyyy hh"h"mm', 'd/m/Y H\hi'],
+            ['h\hmm', 'G\hi'],
+            ['h"時"mm"分"ss"秒"', 'G\時i\分s\秒'],
+            ['mm"m"ss"s"', 'i\ms\s'],
+            ['H.MM', 'G.i'],
+            ['MM-SS', 'i-s'],
+            ['h:m:s', 'G:i:s'],
+            // ... otherwise they are the month
+            ['yyyy:mm:dd', 'Y:m:d'],
+            ['hh mmm', 'H M'],
+            ['mmm ss', 'M s'],
+            ['"h" m "month"', '\h n \m\o\n\t\h'],
+            ['"m" ss', '\m s'],
+            ['"m"ss"s"', '\ms\s'],
         ];
     }
 }
