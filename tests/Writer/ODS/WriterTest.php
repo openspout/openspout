@@ -368,6 +368,63 @@ final class WriterTest extends TestCase
         $this->assertValueWasWritten($fileName, '<text:p>#DIV/0</text:p>');
     }
 
+    #[DataProvider('provideAddRowShouldWriteFormulasCases')]
+    public function testAddRowShouldWriteFormulas(
+        string $formula,
+        bool|DateInterval|DateTimeImmutable|float|int|string|null $computedValue,
+        string $expectedCellXml
+    ): void {
+        $fileName = 'test_add_row_should_write_formulas.ods';
+
+        $this->writeToODSFile([new Row([new Cell\FormulaCell($formula, $computedValue)])], $fileName);
+
+        $this->assertValueWasWritten($fileName, '<table:table-cell table:style-name="ce1"'.$expectedCellXml.'</table:table-row>');
+    }
+
+    public static function provideAddRowShouldWriteFormulasCases(): iterable
+    {
+        yield 'no computed value' => ['=B1+1', null, ' table:formula="msoxl:=B1+1"/>'];
+
+        yield 'special characters' => ['=IF(B1<2,"a & b","")', null, ' table:formula="msoxl:=IF(B1&lt;2,&quot;a &amp; b&quot;,&quot;&quot;)"/>'];
+
+        yield 'integer' => ['=B1+1', 3, ' table:formula="msoxl:=B1+1" office:value-type="float" calcext:value-type="float" office:value="3"><text:p>3</text:p></table:table-cell>'];
+
+        yield 'infinite float' => ['=B1+1', INF, ' table:formula="msoxl:=B1+1"/>'];
+
+        yield 'not a number' => ['=B1+1', NAN, ' table:formula="msoxl:=B1+1"/>'];
+
+        yield 'boolean' => ['=B1=1', true, ' table:formula="msoxl:=B1=1" office:value-type="boolean" calcext:value-type="boolean" office:boolean-value="true"><text:p>1</text:p></table:table-cell>'];
+
+        yield 'string starting with an equals sign' => ['=B1', '=a', ' table:formula="msoxl:=B1" office:value-type="string" calcext:value-type="string"><text:p>=a</text:p></table:table-cell>'];
+
+        yield 'date' => ['=B1', new DateTimeImmutable('2020-03-04 06:00:00'), ' table:formula="msoxl:=B1" office:value-type="date" calcext:value-type="date" office:date-value="2020-03-04T06:00:00"><text:p>2020-03-04T06:00:00</text:p></table:table-cell>'];
+
+        yield 'interval' => ['=B1', new DateInterval('PT6H'), ' table:formula="msoxl:=B1" office:value-type="time" office:time-value="PT6H"><text:p>PT6H</text:p></table:table-cell>'];
+    }
+
+    public function testAddRowShouldNotMergeFormulasWithTheSameText(): void
+    {
+        $fileName = 'test_add_row_should_not_merge_formulas_with_the_same_text.ods';
+
+        $this->writeToODSFile([new Row([
+            new Cell\StringCell('=D1'),
+            new Cell\FormulaCell('=D1', 1),
+            new Cell\FormulaCell('=D1', 2),
+            new Cell\StringCell('=D1'),
+        ])], $fileName);
+
+        $sheetXmlNode = $this->getSheetXmlNode($fileName, 1);
+        self::assertInstanceOf(DOMElement::class, $sheetXmlNode);
+
+        $cells = [];
+        foreach ($sheetXmlNode->getElementsByTagName('table-cell') as $cellNode) {
+            self::assertFalse($cellNode->hasAttribute('table:number-columns-repeated'));
+            $cells[] = [$cellNode->getAttribute('table:formula'), $cellNode->textContent];
+        }
+
+        self::assertSame([['', '=D1'], ['msoxl:=D1', '1'], ['msoxl:=D1', '2'], ['', '=D1']], $cells);
+    }
+
     public function testAddRowShouldWriteGivenDataToTheCorrectSheet(): void
     {
         $fileName = 'test_add_row_should_write_given_data_to_the_correct_sheet.ods';
