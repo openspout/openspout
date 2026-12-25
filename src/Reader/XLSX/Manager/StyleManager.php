@@ -313,6 +313,11 @@ class StyleManager implements StyleManagerInterface
         $formatCode = preg_replace('/"[^"]+"/', '', $formatCode);
         \assert(null !== $formatCode);
 
+        // Remove "General" (e.g. in [General" kg"]) and the character after "_" (it leaves a space as wide as
+        // that character) or "*" (it repeats that character), as their letters are not date format characters
+        $formatCode = preg_replace('/General|(?<!\\\)[_*]./i', '', $formatCode);
+        \assert(null !== $formatCode);
+
         // Scientific notation formats (e.g. "0.00E+00" or "0,00E+00") use an exponent code:
         // "E" or "e", optionally followed by "+" or "-" and digit placeholders ("0", "#" or "?").
         // Remove it, as it must not be mistaken for the "e" date format character (era year).
