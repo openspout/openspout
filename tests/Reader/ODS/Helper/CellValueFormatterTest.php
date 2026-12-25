@@ -69,6 +69,8 @@ final class CellValueFormatterTest extends TestCase
             'empty string' => ['office:value-type="string"', '', ''],
             'date' => ['office:value-type="date" office:date-value="2016-05-19"', '<text:p>05/19/2016</text:p>', '05/19/2016'],
             'time' => ['office:value-type="time" office:time-value="PT11H29M00S"', '<text:p>11:29</text:p>', '11:29'],
+            'date without text' => ['office:value-type="date" office:date-value="2016-05-19"', '', '2016-05-19'],
+            'time without text' => ['office:value-type="time" office:time-value="PT11H29M00S"', '', 'PT11H29M00S'],
         ];
     }
 
