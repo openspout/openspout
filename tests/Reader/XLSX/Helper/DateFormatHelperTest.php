@@ -61,6 +61,15 @@ final class DateFormatHelperTest extends TestCase
             ['[$-409]h:mm am/pm;@', 'g:i a'],
             ['h:mm "AM/PM" am/pm', 'g:i \A\M\/\P\M a'],
             ['m/d aaa h:mm am/pm', 'n/j D g:i a'],
+            // Codes in brackets are not part of the date, whatever their number and position
+            ['[ENG][$-409]d\-mmm\-yyyy;@', 'j-M-Y'],
+            ['[DBNum1][$-804]yyyy"年"m"月"d"日";@', 'Y\年n\月j\日'],
+            ['[$-804][DBNum1]yyyy', 'Y'],
+            ['[Red]yyyy-mm-dd', 'Y-m-d'],
+            ['m/d/yyyy\ [$-409]h:mm\ AM/PM;@', 'n/j/Y g:i A'],
+            // ... unless they are literals
+            ['yyyy "[Red]"', 'Y \[\R\e\d\]'],
+            ['\[yyyy\]', '[Y]'],
         ];
     }
 }

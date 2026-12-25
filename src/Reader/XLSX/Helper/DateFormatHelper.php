@@ -62,10 +62,19 @@ final readonly class DateFormatHelper
      */
     public static function toPHPDateFormat(string $excelDateFormat): string
     {
-        // Remove brackets potentially present at the beginning of the format string
-        // and text portion of the format at the end of it (starting with ";")
+        // Remove the codes in brackets (locale, color, numeral shape...), there can be several of them:
+        // [[ENG][$-409]d-mmm-yyyy] or [[DBNum1][$-804]yyyy]. Quoted and backslash-escaped brackets are literals,
+        // and the elapsed time codes ([h], [mm]...) are not removed as they stand for a value.
         // See §18.8.31 of ECMA-376 for more detail.
-        $dateFormat = preg_replace('/^(?:\[\$[^\]]+?\])?([^;]*).*/', '$1', $excelDateFormat);
+        $dateFormat = preg_replace(
+            '/(?:"[^"]*"|\\\.)(*SKIP)(*FAIL)|\[(?!(?:h+|m+|s+)\])[^\]]+\]/i',
+            '',
+            $excelDateFormat
+        );
+        \assert(null !== $dateFormat);
+
+        // Remove the text portion of the format at the end of it (starting with ";")
+        $dateFormat = preg_replace('/^([^;]*).*/', '$1', $dateFormat);
         \assert(null !== $dateFormat);
 
         // A backslash makes the next character a literal. Letters must stay literal in the PHP format too,
