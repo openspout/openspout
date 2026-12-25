@@ -75,6 +75,7 @@ final class DateFormatHelperTest extends TestCase
             ['mmm ss', 'M s'],
             ['"h" m "month"', '\h n \m\o\n\t\h'],
             ['"m" ss', '\m s'],
+            ['"m"ss"s"', '\ms\s'],
         ];
     }
 }
