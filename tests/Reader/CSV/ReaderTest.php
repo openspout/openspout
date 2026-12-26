@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OpenSpout\Reader\CSV;
 
+use OpenSpout\Common\Exception\EncodingConversionException;
 use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Common\Helper\EncodingHelper;
 use OpenSpout\Reader\Exception\ReaderNotOpenedException;
@@ -388,6 +389,64 @@ final class ReaderTest extends TestCase
 
         $reader = $this->createCSVReader(null, null);
         $reader->open('unsupported://foobar');
+    }
+
+    #[DataProvider('provideReadShouldNotSplitOrTrimCharactersOfUTF16AndUTF32FilesCases')]
+    public function testReadShouldNotSplitOrTrimCharactersOfUTF16AndUTF32Files(string $encoding): void
+    {
+        // the encoding of these letters contains the byte of a comma, a double quote, a line feed or a space
+        $rows = [['id', 'name'], ['1', 'Россия'], ['2', 'Ь'], ['3', 'Т"Ģ'], ['4', "Њ\nĊ"], [' 5', '  x ']];
+        $content = "id,name\n1,Россия\n2,Ь\n3,\"Т\"\"Ģ\"\n4,\"Њ\nĊ\"\n 5,  x \n";
+
+        $filePath = (new TestUsingResource())->getGeneratedResourcePath("csv_{$encoding}.csv");
+        file_put_contents($filePath, (string) iconv('UTF-8', $encoding, "\u{FEFF}".$content));
+
+        $reader = $this->createCSVReader(new Options(ENCODING: $encoding), null);
+        $reader->open($filePath);
+
+        // read twice, as the file has to be converted again after a rewind
+        foreach ([1, 2] as $ignored) {
+            $allRows = [];
+            foreach ($reader->getSheetIterator() as $sheet) {
+                foreach ($sheet->getRowIterator() as $row) {
+                    $allRows[] = $row->toArray();
+                }
+            }
+
+            self::assertSame($rows, $allRows);
+        }
+
+        $reader->close();
+    }
+
+    public static function provideReadShouldNotSplitOrTrimCharactersOfUTF16AndUTF32FilesCases(): iterable
+    {
+        return [
+            [EncodingHelper::ENCODING_UTF16_LE],
+            [EncodingHelper::ENCODING_UTF16_BE],
+            [EncodingHelper::ENCODING_UTF32_LE],
+            [EncodingHelper::ENCODING_UTF32_BE],
+        ];
+    }
+
+    public function testReadShouldThrowIfUTF16FileIsInvalid(): void
+    {
+        $filePath = (new TestUsingResource())->getGeneratedResourcePath('csv_invalid_utf16.csv');
+        // a high surrogate that is not followed by a low one
+        file_put_contents($filePath, "a\x00,\x00\x00\xD8b\x00\n\x00");
+
+        $reader = $this->createCSVReader(new Options(ENCODING: EncodingHelper::ENCODING_UTF16_LE), null);
+        $reader->open($filePath);
+
+        $this->expectException(EncodingConversionException::class);
+
+        try {
+            foreach ($reader->getSheetIterator() as $sheet) {
+                iterator_to_array($sheet->getRowIterator());
+            }
+        } finally {
+            $reader->close();
+        }
     }
 
     private function createCSVReader(?Options $optionsManager, ?EncodingHelper $encodingHelper): Reader
