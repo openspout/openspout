@@ -27,6 +27,7 @@ final class SheetIterator implements SheetIteratorInterface
      * Definition of XML nodes name and attribute used to parse sheet data.
      */
     public const XML_NODE_AUTOMATIC_STYLES = 'office:automatic-styles';
+    public const XML_NODE_BODY = 'office:body';
     public const XML_NODE_STYLE_TABLE_PROPERTIES = 'table-properties';
     public const XML_NODE_TABLE = 'table:table';
     public const XML_ATTRIBUTE_STYLE_NAME = 'style:name';
@@ -140,7 +141,6 @@ final class SheetIterator implements SheetIteratorInterface
         $isSheetActive = $this->isSheetActive($sheetName, $this->currentSheetIndex, $this->activeSheetName);
 
         $sheetStyleName = $this->xmlReader->getAttribute(self::XML_ATTRIBUTE_TABLE_STYLE_NAME);
-        \assert(null !== $sheetStyleName);
         $isSheetVisible = $this->isSheetVisible($sheetStyleName);
 
         return new Sheet(
@@ -175,7 +175,12 @@ final class SheetIterator implements SheetIteratorInterface
     {
         $sheetsVisibility = [];
 
-        $this->xmlReader->readUntilNodeFound(self::XML_NODE_AUTOMATIC_STYLES);
+        // The automatic styles are optional. They come before the body, which contains the sheets.
+        while (!$this->xmlReader->isPositionedOnStartingNode(self::XML_NODE_AUTOMATIC_STYLES)) {
+            if (!$this->xmlReader->read() || $this->xmlReader->isPositionedOnStartingNode(self::XML_NODE_BODY)) {
+                return $sheetsVisibility;
+            }
+        }
 
         $automaticStylesNode = $this->xmlReader->expand();
         \assert($automaticStylesNode instanceof DOMElement);
@@ -216,13 +221,13 @@ final class SheetIterator implements SheetIteratorInterface
     /**
      * Returns whether the current sheet is visible.
      *
-     * @param string $sheetStyleName Name of the sheet style
+     * @param null|string $sheetStyleName Name of the sheet style or NULL if the sheet has none
      *
      * @return bool Whether the current sheet is visible
      */
-    private function isSheetVisible(string $sheetStyleName): bool
+    private function isSheetVisible(?string $sheetStyleName): bool
     {
-        return $this->sheetsVisibility[$sheetStyleName]
-            ?? true;
+        return null === $sheetStyleName
+            || ($this->sheetsVisibility[$sheetStyleName] ?? true);
     }
 }
