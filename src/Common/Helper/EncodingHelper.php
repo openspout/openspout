@@ -82,6 +82,27 @@ final readonly class EncodingHelper
     }
 
     /**
+     * Makes the given file be converted to UTF-8 while it is read, from its current position.
+     * This is only needed for UTF-16 and UTF-32, where the bytes of a delimiter, an enclosure
+     * or a line break can also be found inside of other characters.
+     *
+     * @param resource $filePointer Pointer to the file to convert
+     * @param string   $encoding    Encoding of the file
+     *
+     * @return null|resource The stream filter, NULL if the encoding does not need it or if "iconv" is not available
+     */
+    public function appendUTF8ConversionFilter($filePointer, string $encoding)
+    {
+        if (!$this->canUseIconv || self::ENCODING_UTF8 === $encoding || !\array_key_exists($encoding, $this->supportedEncodingsWithBom)) {
+            return null;
+        }
+
+        $filter = stream_filter_append($filePointer, "convert.iconv.{$encoding}/UTF-8", STREAM_FILTER_READ);
+
+        return false !== $filter ? $filter : null;
+    }
+
+    /**
      * Attempts to convert a non UTF-8 string into UTF-8.
      *
      * @param string $string         Non UTF-8 string to be converted
