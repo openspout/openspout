@@ -22,7 +22,7 @@ use OpenSpout\Writer\XLSX\Options\SheetProtection;
  */
 final class Sheet
 {
-    public const DEFAULT_SHEET_NAME_PREFIX = 'Sheet';
+    public const string DEFAULT_SHEET_NAME_PREFIX = 'Sheet';
 
     /** @var 0|positive-int Index of the sheet, based on order in the workbook (zero-based) */
     private readonly int $index;

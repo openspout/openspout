@@ -15,33 +15,28 @@ final readonly class EncodingHelper
     /**
      * Definition of the encodings that can have a BOM.
      */
-    public const ENCODING_UTF8 = 'UTF-8';
-    public const ENCODING_UTF16_LE = 'UTF-16LE';
-    public const ENCODING_UTF16_BE = 'UTF-16BE';
-    public const ENCODING_UTF32_LE = 'UTF-32LE';
-    public const ENCODING_UTF32_BE = 'UTF-32BE';
+    public const string ENCODING_UTF8 = 'UTF-8';
+    public const string ENCODING_UTF16_LE = 'UTF-16LE';
+    public const string ENCODING_UTF16_BE = 'UTF-16BE';
+    public const string ENCODING_UTF32_LE = 'UTF-32LE';
+    public const string ENCODING_UTF32_BE = 'UTF-32BE';
 
     /**
      * Definition of the BOMs for the different encodings.
      */
-    public const BOM_UTF8 = "\xEF\xBB\xBF";
-    public const BOM_UTF16_LE = "\xFF\xFE";
-    public const BOM_UTF16_BE = "\xFE\xFF";
-    public const BOM_UTF32_LE = "\xFF\xFE\x00\x00";
-    public const BOM_UTF32_BE = "\x00\x00\xFE\xFF";
+    public const string BOM_UTF8 = "\xEF\xBB\xBF";
+    public const string BOM_UTF16_LE = "\xFF\xFE";
+    public const string BOM_UTF16_BE = "\xFE\xFF";
+    public const string BOM_UTF32_LE = "\xFF\xFE\x00\x00";
+    public const string BOM_UTF32_BE = "\x00\x00\xFE\xFF";
 
     /** @var array<string, string> Map representing the encodings supporting BOMs (key) and their associated BOM (value) */
     private array $supportedEncodingsWithBom;
 
-    private bool $canUseIconv;
-
-    private bool $canUseMbString;
-
-    public function __construct(bool $canUseIconv, bool $canUseMbString)
-    {
-        $this->canUseIconv = $canUseIconv;
-        $this->canUseMbString = $canUseMbString;
-
+    public function __construct(
+        private bool $canUseIconv,
+        private bool $canUseMbString,
+    ) {
         $this->supportedEncodingsWithBom = [
             self::ENCODING_UTF8 => self::BOM_UTF8,
             self::ENCODING_UTF16_LE => self::BOM_UTF16_LE,

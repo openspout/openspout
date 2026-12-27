@@ -23,12 +23,11 @@ use OpenSpout\Writer\ODS\Helper\BorderHelper;
  */
 final readonly class StyleManager extends CommonStyleManager
 {
-    private AbstractOptions $options;
-
-    public function __construct(StyleRegistry $styleRegistry, AbstractOptions $options)
-    {
+    public function __construct(
+        StyleRegistry $styleRegistry,
+        private AbstractOptions $options,
+    ) {
         parent::__construct($styleRegistry);
-        $this->options = $options;
     }
 
     /**

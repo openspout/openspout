@@ -13,14 +13,14 @@ namespace OpenSpout\Reader\XLSX\Encryption;
  */
 final class CompoundFileBuilder
 {
-    public const END_OF_CHAIN = 0xFFFFFFFE;
-    public const TYPE_STORAGE = 1;
-    public const TYPE_STREAM = 2;
+    public const int END_OF_CHAIN = 0xFFFFFFFE;
+    public const int TYPE_STORAGE = 1;
+    public const int TYPE_STREAM = 2;
 
-    private const FREE_SECTOR = 0xFFFFFFFF;
-    private const FAT_SECTOR = 0xFFFFFFFD;
-    private const DIFAT_SECTOR = 0xFFFFFFFC;
-    private const MINI_STREAM_CUTOFF = 4096;
+    private const int FREE_SECTOR = 0xFFFFFFFF;
+    private const int FAT_SECTOR = 0xFFFFFFFD;
+    private const int DIFAT_SECTOR = 0xFFFFFFFC;
+    private const int MINI_STREAM_CUTOFF = 4096;
 
     /** @var int Offset, in the built file, of the first FAT sector */
     public int $fatOffset = 0;

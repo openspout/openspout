@@ -432,8 +432,8 @@ final class ReaderTest extends TestCase
         $reader = $this->createCSVReader(new Options(...$options), null);
         $reader->open($resourcePath);
 
-        foreach ($reader->getSheetIterator() as $sheetIndex => $sheet) {
-            foreach ($sheet->getRowIterator() as $rowIndex => $row) {
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
                 $allRows[] = $row->toArray();
             }
         }

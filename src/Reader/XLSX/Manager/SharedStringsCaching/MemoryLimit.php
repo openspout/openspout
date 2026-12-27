@@ -9,12 +9,9 @@ namespace OpenSpout\Reader\XLSX\Manager\SharedStringsCaching;
  */
 final readonly class MemoryLimit
 {
-    private string $memoryLimit;
-
-    public function __construct(string $memoryLimit)
-    {
-        $this->memoryLimit = $memoryLimit;
-    }
+    public function __construct(
+        private string $memoryLimit,
+    ) {}
 
     /**
      * Returns the PHP "memory_limit" in Kilobytes.
