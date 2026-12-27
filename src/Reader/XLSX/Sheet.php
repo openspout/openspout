@@ -14,52 +14,24 @@ use OpenSpout\Reader\SheetWithVisibilityInterface;
  */
 final readonly class Sheet implements SheetWithVisibilityInterface, SheetWithMergeCellsInterface
 {
-    /** @var RowIterator To iterate over sheet's rows */
-    private RowIterator $rowIterator;
-
-    /** @var SheetHeaderReader To read the header of the sheet, containing for instance the col widths */
-    private SheetHeaderReader $headerReader;
-
-    /** @var int Index of the sheet, based on order in the workbook (zero-based) */
-    private int $index;
-
-    /** @var string Name of the sheet */
-    private string $name;
-
-    /** @var bool Whether the sheet was the active one */
-    private bool $isActive;
-
-    /** @var bool Whether the sheet is visible */
-    private bool $isVisible;
-
-    /** @var list<string> Merge cells list ["C7:E7", "A9:D10"] */
-    private array $mergeCells;
-
     /**
-     * @param RowIterator  $rowIterator    The corresponding row iterator
-     * @param int          $sheetIndex     Index of the sheet, based on order in the workbook (zero-based)
-     * @param string       $sheetName      Name of the sheet
-     * @param bool         $isSheetActive  Whether the sheet was defined as active
-     * @param bool         $isSheetVisible Whether the sheet is visible
-     * @param list<string> $mergeCells     Merge cells list ["C7:E7", "A9:D10"]
+     * @param RowIterator       $rowIterator    The corresponding row iterator
+     * @param SheetHeaderReader $headerReader   To read the header of the sheet, containing for instance the col widths
+     * @param int               $sheetIndex     Index of the sheet, based on order in the workbook (zero-based)
+     * @param string            $sheetName      Name of the sheet
+     * @param bool              $isSheetActive  Whether the sheet was defined as active
+     * @param bool              $isSheetVisible Whether the sheet is visible
+     * @param list<string>      $mergeCells     Merge cells list ["C7:E7", "A9:D10"]
      */
     public function __construct(
-        RowIterator $rowIterator,
-        SheetHeaderReader $headerReader,
-        int $sheetIndex,
-        string $sheetName,
-        bool $isSheetActive,
-        bool $isSheetVisible,
-        array $mergeCells
-    ) {
-        $this->rowIterator = $rowIterator;
-        $this->headerReader = $headerReader;
-        $this->index = $sheetIndex;
-        $this->name = $sheetName;
-        $this->isActive = $isSheetActive;
-        $this->isVisible = $isSheetVisible;
-        $this->mergeCells = $mergeCells;
-    }
+        private RowIterator $rowIterator,
+        private SheetHeaderReader $headerReader,
+        private int $sheetIndex,
+        private string $sheetName,
+        private bool $isSheetActive,
+        private bool $isSheetVisible,
+        private array $mergeCells,
+    ) {}
 
     public function getRowIterator(): RowIterator
     {
@@ -79,7 +51,7 @@ final readonly class Sheet implements SheetWithVisibilityInterface, SheetWithMer
      */
     public function getIndex(): int
     {
-        return $this->index;
+        return $this->sheetIndex;
     }
 
     /**
@@ -87,7 +59,7 @@ final readonly class Sheet implements SheetWithVisibilityInterface, SheetWithMer
      */
     public function getName(): string
     {
-        return $this->name;
+        return $this->sheetName;
     }
 
     /**
@@ -95,7 +67,7 @@ final readonly class Sheet implements SheetWithVisibilityInterface, SheetWithMer
      */
     public function isActive(): bool
     {
-        return $this->isActive;
+        return $this->isSheetActive;
     }
 
     /**
@@ -103,7 +75,7 @@ final readonly class Sheet implements SheetWithVisibilityInterface, SheetWithMer
      */
     public function isVisible(): bool
     {
-        return $this->isVisible;
+        return $this->isSheetVisible;
     }
 
     /**

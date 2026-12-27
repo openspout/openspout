@@ -18,7 +18,7 @@ final class RowIterator implements RowIteratorInterface
     /**
      * Value passed to fgetcsv. 0 means "unlimited" (slightly slower but accommodates for very long lines).
      */
-    public const MAX_READ_BYTES_PER_LINE = 0;
+    public const int MAX_READ_BYTES_PER_LINE = 0;
 
     /** @var null|resource Pointer to the CSV file to read */
     private $filePointer;

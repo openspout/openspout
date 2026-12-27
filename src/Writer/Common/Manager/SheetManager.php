@@ -31,15 +31,9 @@ final class SheetManager
      */
     private array $sheetsNameUsed = [];
 
-    private readonly StringHelper $stringHelper;
-
-    /**
-     * SheetManager constructor.
-     */
-    public function __construct(StringHelper $stringHelper)
-    {
-        $this->stringHelper = $stringHelper;
-    }
+    public function __construct(
+        private readonly StringHelper $stringHelper,
+    ) {}
 
     /**
      * Throws an exception if the given sheet's name is not valid.

@@ -10,15 +10,12 @@ use OpenSpout\Common\Entity\Style\Style;
 
 final readonly class ErrorCell extends Cell
 {
-    private string $value;
-
     public function __construct(
-        string $value,
+        private string $value,
         ?Style $style = null,
         ?Comment $comment = null,
     ) {
         parent::__construct($style, $comment);
-        $this->value = $value;
     }
 
     public function getValue(): ?string

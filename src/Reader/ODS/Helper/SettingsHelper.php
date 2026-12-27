@@ -12,14 +12,14 @@ use OpenSpout\Reader\Wrapper\XMLReader;
  */
 final readonly class SettingsHelper
 {
-    public const SETTINGS_XML_FILE_PATH = 'settings.xml';
+    public const string SETTINGS_XML_FILE_PATH = 'settings.xml';
 
     /**
      * Definition of XML nodes name and attribute used to parse settings data.
      */
-    public const XML_NODE_CONFIG_ITEM = 'config:config-item';
-    public const XML_ATTRIBUTE_CONFIG_NAME = 'config:name';
-    public const XML_ATTRIBUTE_VALUE_ACTIVE_TABLE = 'ActiveTable';
+    public const string XML_NODE_CONFIG_ITEM = 'config:config-item';
+    public const string XML_ATTRIBUTE_CONFIG_NAME = 'config:name';
+    public const string XML_ATTRIBUTE_VALUE_ACTIVE_TABLE = 'ActiveTable';
 
     /**
      * @param string $filePath Path of the file to be read

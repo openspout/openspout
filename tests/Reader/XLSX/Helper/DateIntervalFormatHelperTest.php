@@ -76,6 +76,11 @@ final class DateIntervalFormatHelperTest extends TestCase
             ['[s].000', '%r%s.%F'],
             ['[h]:mm:ss.000;@', '%r%h:%I:%S.%F'],
             ['[h]:mm:ss;-[h]:mm:ss.000', '%r%h:%I:%S'],
+            ['[HH]:MM:SS', '%r%H:%I:%S'],
+            ['[HH]:MM:SS.00;@', '%r%H:%I:%S.%F'],
+            ['[H]:mm', '%r%h:%I'],
+            ['[MM]:SS', '%r%I:%S'],
+            ['[S]', '%r%s'],
         ];
     }
 
