@@ -22,6 +22,7 @@ final readonly class DateFormatHelper
         self::KEY_GENERAL => [
             // Time
             'am/pm' => 'A',  // Uppercase Ante meridiem and Post meridiem
+            'a/p' => 'A',  // Uppercase Ante meridiem and Post meridiem ("A/P" should only show the 1st letter...)
             'ss' => 's',  // Seconds, with leading zeros
             '.s' => '',   // Ignore (fractional seconds format does not exist in PHP)
 
@@ -121,6 +122,9 @@ final readonly class DateFormatHelper
             if (str_contains($dateFormatPart, 'am/pm')) {
                 $generalMapping['am/pm'] = 'a'; // Lowercase "am/pm" shows a lowercase "am" or "pm"
             }
+            if (str_contains($dateFormatPart, 'a/p')) {
+                $generalMapping['a/p'] = 'a';
+            }
             $transformedPart = strtr($transformedPart, $generalMapping);
 
             // ... then apply hour transformation, for 12-hour or 24-hour format
@@ -179,6 +183,7 @@ final readonly class DateFormatHelper
      */
     private static function has12HourFormatMarker(string $excelDateFormat): bool
     {
-        return false !== stripos($excelDateFormat, 'am/pm');
+        return false !== stripos($excelDateFormat, 'am/pm')
+            || false !== stripos($excelDateFormat, 'a/p');
     }
 }

@@ -44,9 +44,6 @@ final class ReflectionHelper
         $reflectionProperty->setValue($reflectionClass->newInstanceWithoutConstructor(), $value);
     }
 
-    /**
-     * @return null|mixed
-     */
     public static function getValueOnObject(object $object, string $valueName): mixed
     {
         $reflectionObject = new ReflectionObject($object);
@@ -57,8 +54,6 @@ final class ReflectionHelper
 
     /**
      * Invoke a the given public or protected method on the given object.
-     *
-     * @return null|mixed
      */
     public static function callMethodOnObject(object $object, string $methodName): mixed
     {

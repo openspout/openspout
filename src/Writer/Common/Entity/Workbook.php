@@ -15,9 +15,6 @@ final class Workbook
     /** @var string Timestamp based unique ID identifying the workbook */
     private readonly string $internalId;
 
-    /**
-     * Workbook constructor.
-     */
     public function __construct()
     {
         $this->internalId = uniqid();

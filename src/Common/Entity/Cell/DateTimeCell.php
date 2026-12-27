@@ -11,15 +11,12 @@ use OpenSpout\Common\Entity\Style\Style;
 
 final readonly class DateTimeCell extends Cell
 {
-    private DateTimeInterface $value;
-
     public function __construct(
-        DateTimeInterface $value,
+        private DateTimeInterface $value,
         ?Style $style = null,
         ?Comment $comment = null,
     ) {
         parent::__construct($style, $comment);
-        $this->value = $value;
     }
 
     public function getValue(): DateTimeInterface

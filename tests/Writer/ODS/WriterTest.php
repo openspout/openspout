@@ -425,6 +425,49 @@ final class WriterTest extends TestCase
         self::assertSame([['', '=D1'], ['msoxl:=D1', '1'], ['msoxl:=D1', '2'], ['', '=D1']], $cells);
     }
 
+    public function testAddRowShouldKeepDifferentErrorsApart(): void
+    {
+        $fileName = 'test_add_row_should_keep_different_errors_apart.ods';
+
+        $this->writeToODSFile([new Row([
+            new Cell\ErrorCell('#DIV/0!'),
+            new Cell\ErrorCell('#DIV/0!'),
+            new Cell\ErrorCell('#N/A'),
+            new Cell\EmptyCell(null),
+            new Cell\StringCell('#N/A'),
+            new Cell\ErrorCell('#N/A'),
+        ])], $fileName);
+
+        $sheetXmlNode = $this->getSheetXmlNode($fileName, 1);
+        self::assertInstanceOf(DOMElement::class, $sheetXmlNode);
+
+        $cells = [];
+        foreach ($sheetXmlNode->getElementsByTagName('table-cell') as $cellNode) {
+            $cells[] = [
+                $cellNode->getAttribute('calcext:value-type'),
+                $cellNode->textContent,
+                $cellNode->getAttribute('table:number-columns-repeated'),
+            ];
+        }
+
+        self::assertSame([
+            ['error', '#DIV/0!', '2'],
+            ['error', '#N/A', ''],
+            ['', '', ''],
+            ['string', '#N/A', ''],
+            ['error', '#N/A', ''],
+        ], $cells);
+    }
+
+    public function testAddRowShouldEscapeErrors(): void
+    {
+        $fileName = 'test_add_row_should_escape_errors.ods';
+
+        $this->writeToODSFile([new Row([new Cell\ErrorCell('<a & b>')])], $fileName);
+
+        $this->assertValueWasWritten($fileName, '<text:p>&lt;a &amp; b&gt;</text:p>');
+    }
+
     public function testAddRowShouldWriteGivenDataToTheCorrectSheet(): void
     {
         $fileName = 'test_add_row_should_write_given_data_to_the_correct_sheet.ods';

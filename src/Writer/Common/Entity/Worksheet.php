@@ -27,9 +27,6 @@ final class Worksheet
     /** @var int Index of the last written row */
     private int $lastWrittenRowIndex = 0;
 
-    /**
-     * Worksheet constructor.
-     */
     public function __construct(string $worksheetFilePath, Sheet $externalSheet)
     {
         $this->filePath = $worksheetFilePath;

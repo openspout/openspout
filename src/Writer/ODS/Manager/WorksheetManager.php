@@ -106,13 +106,7 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
             $cell = $cells[$currentCellIndex];
             $nextCell = $cells[$nextCellIndex] ?? null;
 
-            if (
-                null === $nextCell
-                || $cell instanceof Cell\FormulaCell
-                || $nextCell instanceof Cell\FormulaCell
-                || $cell->getValue() !== $nextCell->getValue()
-                || $cell->style !== $nextCell->style
-            ) {
+            if (null === $nextCell || !$this->canBeRepeated($cell, $nextCell)) {
                 $styleId = $this->styleManager->registerCellStyle($cell);
 
                 $data .= $this->getCellXMLWithStyle($cell, $styleId, $currentCellIndex, $nextCellIndex);
@@ -161,6 +155,20 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
         $sheetFilePointer = fopen($worksheet->getFilePath(), 'a');
         \assert(false !== $sheetFilePointer);
         $worksheet->setFilePointer($sheetFilePointer);
+    }
+
+    private function canBeRepeated(Cell $cell, Cell $nextCell): bool
+    {
+        // a formula cell writes its own formula and result
+        if ($cell instanceof Cell\FormulaCell || $nextCell instanceof Cell\FormulaCell) {
+            return false;
+        }
+
+        // the value of an error cell is always null, like the one of an empty cell: compare what is written instead
+        $value = $cell instanceof Cell\ErrorCell ? $cell->getRawValue() : $cell->getValue();
+        $nextValue = $nextCell instanceof Cell\ErrorCell ? $nextCell->getRawValue() : $nextCell->getValue();
+
+        return $cell::class === $nextCell::class && $value === $nextValue && $cell->style === $nextCell->style;
     }
 
     /**
@@ -233,7 +241,7 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
         } elseif ($cell instanceof Cell\ErrorCell) {
             // only writes the error value if it's a string
             $data .= ' office:value-type="string" calcext:value-type="error" office:value="">';
-            $data .= '<text:p>'.$cell->getRawValue().'</text:p>';
+            $data .= '<text:p>'.$this->stringsEscaper->escape($cell->getRawValue()).'</text:p>';
             $data .= '</table:table-cell>';
         } elseif ($cell instanceof Cell\EmptyCell) {
             $data .= '/>';
