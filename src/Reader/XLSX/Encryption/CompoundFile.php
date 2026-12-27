@@ -23,18 +23,18 @@ use OpenSpout\Reader\Exception\EncryptedFileCorruptedException;
  */
 final class CompoundFile
 {
-    private const SIGNATURE = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
-    private const HEADER_SIZE = 512;
-    private const HEADER_DIFAT_ENTRIES = 109;
-    private const END_OF_CHAIN = 0xFFFFFFFE;
-    private const DIRECTORY_ENTRY_SIZE = 128;
-    private const DIRECTORY_ENTRY_TYPE_STREAM = 2;
-    private const MINI_SECTOR_SIZE = 64;
+    private const string SIGNATURE = "\xD0\xCF\x11\xE0\xA1\xB1\x1A\xE1";
+    private const int HEADER_SIZE = 512;
+    private const int HEADER_DIFAT_ENTRIES = 109;
+    private const int END_OF_CHAIN = 0xFFFFFFFE;
+    private const int DIRECTORY_ENTRY_SIZE = 128;
+    private const int DIRECTORY_ENTRY_TYPE_STREAM = 2;
+    private const int MINI_SECTOR_SIZE = 64;
 
     /**
      * Streams smaller than this are stored in the mini stream.
      */
-    private const MINI_STREAM_CUTOFF = 4096;
+    private const int MINI_STREAM_CUTOFF = 4096;
 
     /** @var resource */
     private $handle;

@@ -21,60 +21,53 @@ final readonly class CellValueFormatter
     /**
      * Definition of all possible cell types.
      */
-    public const CELL_TYPE_STRING = 'string';
-    public const CELL_TYPE_FLOAT = 'float';
-    public const CELL_TYPE_BOOLEAN = 'boolean';
-    public const CELL_TYPE_DATE = 'date';
-    public const CELL_TYPE_TIME = 'time';
-    public const CELL_TYPE_CURRENCY = 'currency';
-    public const CELL_TYPE_PERCENTAGE = 'percentage';
-    public const CELL_TYPE_VOID = 'void';
+    public const string CELL_TYPE_STRING = 'string';
+    public const string CELL_TYPE_FLOAT = 'float';
+    public const string CELL_TYPE_BOOLEAN = 'boolean';
+    public const string CELL_TYPE_DATE = 'date';
+    public const string CELL_TYPE_TIME = 'time';
+    public const string CELL_TYPE_CURRENCY = 'currency';
+    public const string CELL_TYPE_PERCENTAGE = 'percentage';
+    public const string CELL_TYPE_VOID = 'void';
 
     /**
      * Definition of XML nodes names used to parse data.
      */
-    public const XML_NODE_P = 'p';
-    public const XML_NODE_TEXT_A = 'text:a';
-    public const XML_NODE_TEXT_SPAN = 'text:span';
-    public const XML_NODE_TEXT_S = 'text:s';
-    public const XML_NODE_TEXT_TAB = 'text:tab';
-    public const XML_NODE_TEXT_LINE_BREAK = 'text:line-break';
+    public const string XML_NODE_P = 'p';
+    public const string XML_NODE_TEXT_A = 'text:a';
+    public const string XML_NODE_TEXT_SPAN = 'text:span';
+    public const string XML_NODE_TEXT_S = 'text:s';
+    public const string XML_NODE_TEXT_TAB = 'text:tab';
+    public const string XML_NODE_TEXT_LINE_BREAK = 'text:line-break';
 
     /**
      * Definition of XML attributes used to parse data.
      */
-    public const XML_ATTRIBUTE_TYPE = 'office:value-type';
-    public const XML_ATTRIBUTE_VALUE = 'office:value';
-    public const XML_ATTRIBUTE_BOOLEAN_VALUE = 'office:boolean-value';
-    public const XML_ATTRIBUTE_DATE_VALUE = 'office:date-value';
-    public const XML_ATTRIBUTE_TIME_VALUE = 'office:time-value';
-    public const XML_ATTRIBUTE_CURRENCY = 'office:currency';
-    public const XML_ATTRIBUTE_C = 'text:c';
+    public const string XML_ATTRIBUTE_TYPE = 'office:value-type';
+    public const string XML_ATTRIBUTE_VALUE = 'office:value';
+    public const string XML_ATTRIBUTE_BOOLEAN_VALUE = 'office:boolean-value';
+    public const string XML_ATTRIBUTE_DATE_VALUE = 'office:date-value';
+    public const string XML_ATTRIBUTE_TIME_VALUE = 'office:time-value';
+    public const string XML_ATTRIBUTE_CURRENCY = 'office:currency';
+    public const string XML_ATTRIBUTE_C = 'text:c';
 
     /**
      * List of XML nodes representing whitespaces and their corresponding value.
      */
-    private const WHITESPACE_XML_NODES = [
+    private const array WHITESPACE_XML_NODES = [
         self::XML_NODE_TEXT_S => ' ',
         self::XML_NODE_TEXT_TAB => "\t",
         self::XML_NODE_TEXT_LINE_BREAK => "\n",
     ];
 
-    /** @var bool Whether date/time values should be returned as PHP objects or be formatted as strings */
-    private bool $shouldFormatDates;
-
-    /** @var ODS Used to unescape XML data */
-    private ODS $escaper;
-
     /**
      * @param bool $shouldFormatDates Whether date/time values should be returned as PHP objects or be formatted as strings
      * @param ODS  $escaper           Used to unescape XML data
      */
-    public function __construct(bool $shouldFormatDates, ODS $escaper)
-    {
-        $this->shouldFormatDates = $shouldFormatDates;
-        $this->escaper = $escaper;
-    }
+    public function __construct(
+        private bool $shouldFormatDates,
+        private ODS $escaper,
+    ) {}
 
     /**
      * Returns the (unescaped) correctly marshalled, cell value associated to the given XML node.
