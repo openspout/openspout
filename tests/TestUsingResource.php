@@ -28,7 +28,7 @@ final readonly class TestUsingResource
     {
         $realpath = realpath(self::RESOURCES_PATH);
         \assert(false !== $realpath);
-        $generatedPath = $realpath.\DIRECTORY_SEPARATOR.'generated_'.(string) getenv('TEST_TOKEN');
+        $generatedPath = $realpath.\DIRECTORY_SEPARATOR.'generated_'.getenv('TEST_TOKEN');
         $this->generatedResourcesPath = $generatedPath;
         $this->generatedUnwritableResourcesPath = $generatedPath.\DIRECTORY_SEPARATOR.'unwritable';
         $this->tempFolderPath = $generatedPath.\DIRECTORY_SEPARATOR.'temp';
