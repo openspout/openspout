@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class FileEncryptorTest extends TestCase
 {
-    private const RESOURCE = 'one_sheet_with_shared_strings.xlsx';
+    private const string RESOURCE = 'one_sheet_with_shared_strings.xlsx';
 
     /** @var non-empty-string */
     private string $folder;

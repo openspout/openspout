@@ -23,12 +23,12 @@ use Throwable;
  */
 final readonly class PackageDecryptor
 {
-    public const STREAM_ENCRYPTION_INFO = 'EncryptionInfo';
-    public const STREAM_ENCRYPTED_PACKAGE = 'EncryptedPackage';
+    public const string STREAM_ENCRYPTION_INFO = 'EncryptionInfo';
+    public const string STREAM_ENCRYPTED_PACKAGE = 'EncryptedPackage';
 
-    private const MAX_ENCRYPTION_INFO_SIZE = 65536;
-    private const SEGMENT_SIZE = 4096;
-    private const BLOCK_SIZE = 16;
+    private const int MAX_ENCRYPTION_INFO_SIZE = 65536;
+    private const int SEGMENT_SIZE = 4096;
+    private const int BLOCK_SIZE = 16;
 
     /**
      * Decrypts the given file into a temporary file, that the caller is responsible for deleting.
