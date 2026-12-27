@@ -146,6 +146,17 @@ final class StyleManagerTest extends TestCase
             ['"aaa"', false],
             ['General', false],
             ['GENERAL', false],
+            // the letters of "General" are not date codes next to something else either
+            ['General" kg"', false],
+            ['General;[Red]\-GENERAL', false],
+            ['[DBNum1][$-804]General', false],
+            ['[<1]h:mm;General', true],
+            // the character after "_" is only a space as wide as it, the one after "*" is repeated
+            ['_-* #,##0.00\ _C_H_F_-;\-* #,##0.00\ _C_H_F_-;_-* "-"??\ _C_H_F_-;_-@_-', false],
+            ['0*d', false],
+            ['_-d/m/yyyy_-', true],
+            ['\_d', true],
+            ['\*d', true],
             ['\ma\yb\e', false],
             ['[Red]foo;', false],
             ['foo "mm/dd/yy"', false],
