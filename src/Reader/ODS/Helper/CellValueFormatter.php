@@ -60,21 +60,14 @@ final readonly class CellValueFormatter
         self::XML_NODE_TEXT_LINE_BREAK => "\n",
     ];
 
-    /** @var bool Whether date/time values should be returned as PHP objects or be formatted as strings */
-    private bool $shouldFormatDates;
-
-    /** @var ODS Used to unescape XML data */
-    private ODS $escaper;
-
     /**
      * @param bool $shouldFormatDates Whether date/time values should be returned as PHP objects or be formatted as strings
      * @param ODS  $escaper           Used to unescape XML data
      */
-    public function __construct(bool $shouldFormatDates, ODS $escaper)
-    {
-        $this->shouldFormatDates = $shouldFormatDates;
-        $this->escaper = $escaper;
-    }
+    public function __construct(
+        private bool $shouldFormatDates,
+        private ODS $escaper,
+    ) {}
 
     /**
      * Returns the (unescaped) correctly marshalled, cell value associated to the given XML node.

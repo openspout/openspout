@@ -10,15 +10,12 @@ use OpenSpout\Common\Entity\Style\Style;
 
 final readonly class NumericCell extends Cell
 {
-    private float|int $value;
-
     public function __construct(
-        float|int $value,
+        private float|int $value,
         ?Style $style = null,
         ?Comment $comment = null,
     ) {
         parent::__construct($style, $comment);
-        $this->value = $value;
     }
 
     public function getValue(): float|int

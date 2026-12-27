@@ -49,21 +49,6 @@ final readonly class CellValueFormatter
      */
     public const int NUM_SECONDS_IN_ONE_DAY = 86400;
 
-    /** @var SharedStringsManager Manages shared strings */
-    private SharedStringsManager $sharedStringsManager;
-
-    /** @var StyleManagerInterface Manages styles */
-    private StyleManagerInterface $styleManager;
-
-    /** @var bool Whether date/time values should be returned as PHP objects or be formatted as strings */
-    private bool $shouldFormatDates;
-
-    /** @var bool Whether date/time values should use a calendar starting in 1904 instead of 1900 */
-    private bool $shouldUse1904Dates;
-
-    /** @var XLSX Used to unescape XML data */
-    private XLSX $escaper;
-
     /**
      * @param SharedStringsManager  $sharedStringsManager Manages shared strings
      * @param StyleManagerInterface $styleManager         Manages styles
@@ -72,18 +57,12 @@ final readonly class CellValueFormatter
      * @param XLSX                  $escaper              Used to unescape XML data
      */
     public function __construct(
-        SharedStringsManager $sharedStringsManager,
-        StyleManagerInterface $styleManager,
-        bool $shouldFormatDates,
-        bool $shouldUse1904Dates,
-        XLSX $escaper
-    ) {
-        $this->sharedStringsManager = $sharedStringsManager;
-        $this->styleManager = $styleManager;
-        $this->shouldFormatDates = $shouldFormatDates;
-        $this->shouldUse1904Dates = $shouldUse1904Dates;
-        $this->escaper = $escaper;
-    }
+        private SharedStringsManager $sharedStringsManager,
+        private StyleManagerInterface $styleManager,
+        private bool $shouldFormatDates,
+        private bool $shouldUse1904Dates,
+        private XLSX $escaper,
+    ) {}
 
     /**
      * Returns the (unescaped) correctly marshalled, cell value associated to the given XML node.

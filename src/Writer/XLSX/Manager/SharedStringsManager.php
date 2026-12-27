@@ -32,15 +32,14 @@ final class SharedStringsManager
     /** @var int Number of shared strings already written */
     private int $numSharedStrings = 0;
 
-    /** @var Escaper\XLSX Strings escaper */
-    private readonly Escaper\XLSX $stringsEscaper;
-
     /**
      * @param string       $xlFolder       Path to the "xl" folder
      * @param Escaper\XLSX $stringsEscaper Strings escaper
      */
-    public function __construct(string $xlFolder, Escaper\XLSX $stringsEscaper)
-    {
+    public function __construct(
+        string $xlFolder,
+        private readonly Escaper\XLSX $stringsEscaper,
+    ) {
         $sharedStringsFilePath = $xlFolder.\DIRECTORY_SEPARATOR.self::SHARED_STRINGS_FILE_NAME;
         $resource = fopen($sharedStringsFilePath, 'w');
         \assert(false !== $resource);
@@ -49,8 +48,6 @@ final class SharedStringsManager
         // the headers is split into different parts so that we can fseek and put in the correct count and uniqueCount later
         $header = self::SHARED_STRINGS_XML_FILE_FIRST_PART_HEADER.' '.self::DEFAULT_STRINGS_COUNT_PART.'>';
         fwrite($this->sharedStringsFilePointer, $header);
-
-        $this->stringsEscaper = $stringsEscaper;
     }
 
     /**

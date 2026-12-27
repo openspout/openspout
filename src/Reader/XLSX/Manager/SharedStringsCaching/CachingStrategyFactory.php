@@ -50,12 +50,9 @@ final readonly class CachingStrategyFactory implements CachingStrategyFactoryInt
      */
     public const int MAX_NUM_STRINGS_PER_TEMP_FILE = 10000;
 
-    private MemoryLimit $memoryLimit;
-
-    public function __construct(MemoryLimit $memoryLimit)
-    {
-        $this->memoryLimit = $memoryLimit;
-    }
+    public function __construct(
+        private MemoryLimit $memoryLimit,
+    ) {}
 
     /**
      * Returns the best caching strategy, given the number of unique shared strings
