@@ -1099,7 +1099,7 @@ final class ReaderTest extends TestCase
         $reader = new Reader($options);
         $reader->open($resourcePath);
 
-        foreach ($reader->getSheetIterator() as $sheetIndex => $sheet) {
+        foreach ($reader->getSheetIterator() as $sheet) {
             $columnwidths = $sheet->getColumnWidths();
             // First entry should be that columns 1-3 have width 10
             self::assertSame(1, $columnwidths[0]->start);

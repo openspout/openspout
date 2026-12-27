@@ -17,7 +17,7 @@ class StyleRegistry extends CommonStyleRegistry
      *
      * @see https://msdn.microsoft.com/en-us/library/ff529597(v=office.12).aspx
      */
-    private const builtinNumFormatToIdMapping = [
+    private const array builtinNumFormatToIdMapping = [
         'General' => 0,
         '0' => 1,
         '0.00' => 2,

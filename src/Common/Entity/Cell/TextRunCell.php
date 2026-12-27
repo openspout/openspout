@@ -11,19 +11,15 @@ use OpenSpout\Common\Entity\Style\Style;
 
 final readonly class TextRunCell extends Cell
 {
-    /** @var TextRun[] */
-    private array $textRuns;
-
     /**
      * @param TextRun[] $textRuns
      */
     public function __construct(
-        array $textRuns,
+        private array $textRuns,
         ?Style $style,
         ?Comment $comment,
     ) {
         parent::__construct($style, $comment);
-        $this->textRuns = $textRuns;
     }
 
     /**

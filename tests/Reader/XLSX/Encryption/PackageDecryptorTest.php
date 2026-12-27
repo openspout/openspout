@@ -19,7 +19,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class PackageDecryptorTest extends TestCase
 {
-    private const PASSWORD = 'pässwörd €😀';
+    private const string PASSWORD = 'pässwörd €😀';
 
     private string $tempFolder;
 

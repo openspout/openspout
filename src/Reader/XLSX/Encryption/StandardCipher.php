@@ -17,16 +17,16 @@ use OpenSpout\Reader\Exception\UnsupportedEncryptionException;
  */
 final class StandardCipher implements CipherInterface
 {
-    private const SPIN_COUNT = 50000;
-    private const SALT_SIZE = 16;
-    private const VERIFIER_SIZE = 16;
-    private const VERIFIER_HASH_SIZE = 20;
-    private const ENCRYPTED_VERIFIER_HASH_SIZE = 32;
+    private const int SPIN_COUNT = 50000;
+    private const int SALT_SIZE = 16;
+    private const int VERIFIER_SIZE = 16;
+    private const int VERIFIER_HASH_SIZE = 20;
+    private const int ENCRYPTED_VERIFIER_HASH_SIZE = 32;
 
     /**
      * Key sizes, in bits, of the supported algorithms.
      */
-    private const ALGORITHMS = [
+    private const array ALGORITHMS = [
         0x660E => 128,
         0x660F => 192,
         0x6610 => 256,

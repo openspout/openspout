@@ -21,7 +21,7 @@ use PHPUnit\Framework\TestCase;
  */
 final class EncryptedWriterTest extends TestCase
 {
-    private const ROWS = [
+    private const array ROWS = [
         ['Name', 'Value'],
         ['First', 1],
         ['Second', 2.5],
