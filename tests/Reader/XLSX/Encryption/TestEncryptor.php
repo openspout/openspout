@@ -14,7 +14,7 @@ namespace OpenSpout\Reader\XLSX\Encryption;
  */
 final class TestEncryptor
 {
-    private const PADDING = "\xA5";
+    private const string PADDING = "\xA5";
 
     /**
      * @param array{keyBits?: int, hashAlgorithm?: string, saltSize?: int}                  $keyData      How the package is encrypted

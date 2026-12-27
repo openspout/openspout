@@ -19,24 +19,24 @@ use OpenSpout\Reader\XLSX\Helper\CellValueFormatter;
 
 final class RowIterator implements RowIteratorInterface
 {
-    public const MAX_COLUMNS_EXCEL = 16384;
-    public const MAX_ROWS_EXCEL = 1048576;
+    public const int MAX_COLUMNS_EXCEL = 16384;
+    public const int MAX_ROWS_EXCEL = 1048576;
 
     /**
      * Definition of XML nodes names used to parse data.
      */
-    public const XML_NODE_DIMENSION = 'dimension';
-    public const XML_NODE_WORKSHEET = 'worksheet';
-    public const XML_NODE_ROW = 'row';
-    public const XML_NODE_CELL = 'c';
+    public const string XML_NODE_DIMENSION = 'dimension';
+    public const string XML_NODE_WORKSHEET = 'worksheet';
+    public const string XML_NODE_ROW = 'row';
+    public const string XML_NODE_CELL = 'c';
 
     /**
      * Definition of XML attributes used to parse data.
      */
-    public const XML_ATTRIBUTE_REF = 'ref';
-    public const XML_ATTRIBUTE_SPANS = 'spans';
-    public const XML_ATTRIBUTE_ROW_INDEX = 'r';
-    public const XML_ATTRIBUTE_CELL_INDEX = 'r';
+    public const string XML_ATTRIBUTE_REF = 'ref';
+    public const string XML_ATTRIBUTE_SPANS = 'spans';
+    public const string XML_ATTRIBUTE_ROW_INDEX = 'r';
+    public const string XML_ATTRIBUTE_CELL_INDEX = 'r';
 
     /** @var string Path of the XLSX file being read */
     private readonly string $filePath;

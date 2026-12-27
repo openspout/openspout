@@ -21,33 +21,33 @@ final readonly class CellValueFormatter
     /**
      * Definition of all possible cell types.
      */
-    public const CELL_TYPE_INLINE_STRING = 'inlineStr';
-    public const CELL_TYPE_STR = 'str';
-    public const CELL_TYPE_SHARED_STRING = 's';
-    public const CELL_TYPE_BOOLEAN = 'b';
-    public const CELL_TYPE_NUMERIC = 'n';
-    public const CELL_TYPE_DATE = 'd';
-    public const CELL_TYPE_ERROR = 'e';
+    public const string CELL_TYPE_INLINE_STRING = 'inlineStr';
+    public const string CELL_TYPE_STR = 'str';
+    public const string CELL_TYPE_SHARED_STRING = 's';
+    public const string CELL_TYPE_BOOLEAN = 'b';
+    public const string CELL_TYPE_NUMERIC = 'n';
+    public const string CELL_TYPE_DATE = 'd';
+    public const string CELL_TYPE_ERROR = 'e';
 
     /**
      * Definition of XML nodes names used to parse data.
      */
-    public const XML_NODE_VALUE = 'v';
-    public const XML_NODE_INLINE_STRING_VALUE = 't';
-    public const XML_NODE_FORMULA = 'f';
-    public const XML_NODE_INLINE_STRING = 'is';
-    public const XML_NODE_RICH_TEXT_RUN = 'r';
+    public const string XML_NODE_VALUE = 'v';
+    public const string XML_NODE_INLINE_STRING_VALUE = 't';
+    public const string XML_NODE_FORMULA = 'f';
+    public const string XML_NODE_INLINE_STRING = 'is';
+    public const string XML_NODE_RICH_TEXT_RUN = 'r';
 
     /**
      * Definition of XML attributes used to parse data.
      */
-    public const XML_ATTRIBUTE_TYPE = 't';
-    public const XML_ATTRIBUTE_STYLE_ID = 's';
+    public const string XML_ATTRIBUTE_TYPE = 't';
+    public const string XML_ATTRIBUTE_STYLE_ID = 's';
 
     /**
      * Constants used for date formatting.
      */
-    public const NUM_SECONDS_IN_ONE_DAY = 86400;
+    public const int NUM_SECONDS_IN_ONE_DAY = 86400;
 
     /** @var SharedStringsManager Manages shared strings */
     private SharedStringsManager $sharedStringsManager;

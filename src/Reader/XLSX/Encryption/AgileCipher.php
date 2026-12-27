@@ -24,19 +24,19 @@ final class AgileCipher implements CipherInterface
     /**
      * Hashing a password more than this is considered to be a denial of service.
      */
-    public const MAX_SPIN_COUNT = 10_000_000;
+    public const int MAX_SPIN_COUNT = 10_000_000;
 
-    private const NAMESPACE_ENCRYPTION = 'http://schemas.microsoft.com/office/2006/encryption';
-    private const NAMESPACE_PASSWORD = 'http://schemas.microsoft.com/office/2006/keyEncryptor/password';
+    private const string NAMESPACE_ENCRYPTION = 'http://schemas.microsoft.com/office/2006/encryption';
+    private const string NAMESPACE_PASSWORD = 'http://schemas.microsoft.com/office/2006/keyEncryptor/password';
 
-    private const BLOCK_SIZE = 16;
-    private const BLOCK_KEY_VERIFIER_INPUT = "\xFE\xA7\xD2\x76\x3B\x4B\x9E\x79";
-    private const BLOCK_KEY_VERIFIER_VALUE = "\xD7\xAA\x0F\x6D\x30\x61\x34\x4E";
-    private const BLOCK_KEY_KEY_VALUE = "\x14\x6E\x0B\xE7\xAB\xAC\xD0\xD6";
-    private const BLOCK_KEY_HMAC_KEY = "\x5F\xB2\xAD\x01\x0C\xB9\xE1\xF6";
-    private const BLOCK_KEY_HMAC_VALUE = "\xA0\x67\x7F\x02\xB2\x2C\x84\x33";
+    private const int BLOCK_SIZE = 16;
+    private const string BLOCK_KEY_VERIFIER_INPUT = "\xFE\xA7\xD2\x76\x3B\x4B\x9E\x79";
+    private const string BLOCK_KEY_VERIFIER_VALUE = "\xD7\xAA\x0F\x6D\x30\x61\x34\x4E";
+    private const string BLOCK_KEY_KEY_VALUE = "\x14\x6E\x0B\xE7\xAB\xAC\xD0\xD6";
+    private const string BLOCK_KEY_HMAC_KEY = "\x5F\xB2\xAD\x01\x0C\xB9\xE1\xF6";
+    private const string BLOCK_KEY_HMAC_VALUE = "\xA0\x67\x7F\x02\xB2\x2C\x84\x33";
 
-    private const HASH_ALGORITHMS = [
+    private const array HASH_ALGORITHMS = [
         'SHA1' => 'sha1',
         'SHA-1' => 'sha1',
         'SHA256' => 'sha256',
@@ -44,7 +44,7 @@ final class AgileCipher implements CipherInterface
         'SHA512' => 'sha512',
     ];
 
-    private const KEY_BITS = [128, 192, 256];
+    private const array KEY_BITS = [128, 192, 256];
 
     /** @var array{keyBits: int, hashAlgorithm: string, salt: string} How the package is encrypted */
     private readonly array $package;
