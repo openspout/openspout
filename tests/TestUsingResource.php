@@ -13,7 +13,7 @@ use RecursiveIteratorIterator;
  */
 final readonly class TestUsingResource
 {
-    private const RESOURCES_PATH = 'tests/resources';
+    private const string RESOURCES_PATH = 'tests/resources';
 
     /** @var string Path to the test generated resources folder */
     private string $generatedResourcesPath;

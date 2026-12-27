@@ -16,16 +16,13 @@ final readonly class StringCell extends Cell
     /** Target of the hyperlink, same as (string) $hyperlink */
     public ?string $hyperlinkUrl;
 
-    private string $value;
-
     public function __construct(
-        string $value,
+        private string $value,
         ?Style $style = null,
         ?Comment $comment = null,
         Hyperlink|string|null $hyperlinkUrl = null,
     ) {
         parent::__construct($style, $comment);
-        $this->value = $value;
         $this->hyperlink = \is_string($hyperlinkUrl) ? Hyperlink::toUrl($hyperlinkUrl) : $hyperlinkUrl;
         $this->hyperlinkUrl = null === $this->hyperlink ? null : (string) $this->hyperlink;
     }

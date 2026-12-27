@@ -18,12 +18,11 @@ use OpenSpout\Writer\XLSX\Helper\BorderHelper;
  */
 final readonly class StyleManager extends CommonStyleManager
 {
-    private XLSXEscaper $stringsEscaper;
-
-    public function __construct(StyleRegistry $styleRegistry, XLSXEscaper $stringsEscaper)
-    {
+    public function __construct(
+        StyleRegistry $styleRegistry,
+        private XLSXEscaper $stringsEscaper,
+    ) {
         parent::__construct($styleRegistry);
-        $this->stringsEscaper = $stringsEscaper;
     }
 
     /**
