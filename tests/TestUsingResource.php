@@ -13,7 +13,7 @@ use RecursiveIteratorIterator;
  */
 final readonly class TestUsingResource
 {
-    private const RESOURCES_PATH = 'tests/resources';
+    private const string RESOURCES_PATH = 'tests/resources';
 
     /** @var string Path to the test generated resources folder */
     private string $generatedResourcesPath;
@@ -28,7 +28,7 @@ final readonly class TestUsingResource
     {
         $realpath = realpath(self::RESOURCES_PATH);
         \assert(false !== $realpath);
-        $generatedPath = $realpath.\DIRECTORY_SEPARATOR.'generated_'.(string) getenv('TEST_TOKEN');
+        $generatedPath = $realpath.\DIRECTORY_SEPARATOR.'generated_'.getenv('TEST_TOKEN');
         $this->generatedResourcesPath = $generatedPath;
         $this->generatedUnwritableResourcesPath = $generatedPath.\DIRECTORY_SEPARATOR.'unwritable';
         $this->tempFolderPath = $generatedPath.\DIRECTORY_SEPARATOR.'temp';

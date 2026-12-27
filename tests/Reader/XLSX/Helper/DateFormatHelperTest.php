@@ -61,6 +61,35 @@ final class DateFormatHelperTest extends TestCase
             ['[$-409]h:mm am/pm;@', 'g:i a'],
             ['h:mm "AM/PM" am/pm', 'g:i \A\M\/\P\M a'],
             ['m/d aaa h:mm am/pm', 'n/j D g:i a'],
+
+            // The short "A/P" marker is a 12-hour marker too
+            ['h:mm A/P', 'g:i A'],
+            ['[$-409]hh:mm:ss a/p;@', 'h:i:s a'],
+            ['h:mm "A/P"', 'G:i \A\/\P'],
+            // Codes in brackets are not part of the date, whatever their number and position
+            ['[ENG][$-409]d\-mmm\-yyyy;@', 'j-M-Y'],
+            ['[DBNum1][$-804]yyyy"年"m"月"d"日";@', 'Y\年n\月j\日'],
+            ['[$-804][DBNum1]yyyy', 'Y'],
+            ['[Red]yyyy-mm-dd', 'Y-m-d'],
+            ['m/d/yyyy\ [$-409]h:mm\ AM/PM;@', 'n/j/Y g:i A'],
+            // ... unless they are literals
+            ['yyyy "[Red]"', 'Y \[\R\e\d\]'],
+            ['\[yyyy\]', '[Y]'],
+            // "m" and "mm" are the minutes next to the hours or the seconds, even with literals in between
+            ['dd/mm/yyyy hh"h"mm', 'd/m/Y H\hi'],
+            ['h\hmm', 'G\hi'],
+            ['h"時"mm"分"ss"秒"', 'G\時i\分s\秒'],
+            ['mm"m"ss"s"', 'i\ms\s'],
+            ['H.MM', 'G.i'],
+            ['MM-SS', 'i-s'],
+            ['h:m:s', 'G:i:s'],
+            // ... otherwise they are the month
+            ['yyyy:mm:dd', 'Y:m:d'],
+            ['hh mmm', 'H M'],
+            ['mmm ss', 'M s'],
+            ['"h" m "month"', '\h n \m\o\n\t\h'],
+            ['"m" ss', '\m s'],
+            ['"m"ss"s"', '\ms\s'],
         ];
     }
 }

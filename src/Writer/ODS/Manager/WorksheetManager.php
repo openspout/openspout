@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace OpenSpout\Writer\ODS\Manager;
 
-use DateTimeImmutable;
-use DateTimeInterface;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Exception\InvalidArgumentException;
@@ -108,7 +106,7 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
             $cell = $cells[$currentCellIndex];
             $nextCell = $cells[$nextCellIndex] ?? null;
 
-            if (null === $nextCell || $cell->getValue() !== $nextCell->getValue() || $cell->style !== $nextCell->style) {
+            if (null === $nextCell || !$this->canBeRepeated($cell, $nextCell)) {
                 $styleId = $this->styleManager->registerCellStyle($cell);
 
                 $data .= $this->getCellXMLWithStyle($cell, $styleId, $currentCellIndex, $nextCellIndex);
@@ -159,6 +157,20 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
         $worksheet->setFilePointer($sheetFilePointer);
     }
 
+    private function canBeRepeated(Cell $cell, Cell $nextCell): bool
+    {
+        // a formula cell writes its own formula and result
+        if ($cell instanceof Cell\FormulaCell || $nextCell instanceof Cell\FormulaCell) {
+            return false;
+        }
+
+        // the value of an error cell is always null, like the one of an empty cell: compare what is written instead
+        $value = $cell instanceof Cell\ErrorCell ? $cell->getRawValue() : $cell->getValue();
+        $nextValue = $nextCell instanceof Cell\ErrorCell ? $nextCell->getRawValue() : $nextCell->getValue();
+
+        return $cell::class === $nextCell::class && $value === $nextValue && $cell->style === $nextCell->style;
+    }
+
     /**
      * @param non-negative-int $styleId
      */
@@ -174,6 +186,18 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
 
         if (1 !== $numTimesValueRepeated) {
             $data .= ' table:number-columns-repeated="'.$numTimesValueRepeated.'"';
+        }
+
+        if ($cell instanceof Cell\FormulaCell) {
+            // the "msoxl" namespace is for formulas in the Excel syntax, the same one the XLSX writer uses
+            $data .= ' table:formula="msoxl:'.$this->stringsEscaper->escape($cell->getValue()).'"';
+
+            // the computed value, when given, is written like the value of any other cell
+            $computedValue = $cell->getComputedValue();
+            if (\is_float($computedValue) && !is_finite($computedValue)) {
+                $computedValue = null;
+            }
+            $cell = Cell::fromValue($computedValue, detectFormulas: false);
         }
 
         if ($cell instanceof Cell\StringCell) {
@@ -196,22 +220,28 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
             $data .= '<text:p>'.$cellValue.'</text:p>';
             $data .= '</table:table-cell>';
         } elseif ($cell instanceof Cell\DateTimeCell) {
-            $datevalue = substr((new DateTimeImmutable('@'.$cell->getValue()->getTimestamp()))->format(DateTimeInterface::W3C), 0, -6);
-            $data .= ' office:value-type="date" calcext:value-type="date" office:date-value="'.$datevalue.'Z">';
-            $data .= '<text:p>'.$datevalue.'Z</text:p>';
+            // spreadsheet applications ignore time zones: write the date and time as they are, like the XLSX writer does
+            $datevalue = $cell->getValue()->format('Y-m-d\TH:i:s');
+            $data .= ' office:value-type="date" calcext:value-type="date" office:date-value="'.$datevalue.'">';
+            $data .= '<text:p>'.$datevalue.'</text:p>';
             $data .= '</table:table-cell>';
         } elseif ($cell instanceof Cell\DateIntervalCell) {
             // workaround for missing DateInterval::format('c'), see https://stackoverflow.com/a/61088115/53538
             static $f = ['M0S', 'H0M', 'DT0H', 'M0D', 'Y0M', 'P0Y', 'Y0M', 'P0M'];
             static $r = ['M', 'H', 'DT', 'M', 'Y0M', 'P', 'Y', 'P'];
-            $value = rtrim(str_replace($f, $r, $cell->getValue()->format('P%yY%mM%dDT%hH%iM%sS')), 'PT') ?: 'PT0S';
+            $microseconds = (int) $cell->getValue()->format('%f');
+            $fraction = 0 < $microseconds ? rtrim(\sprintf('.%06d', $microseconds), '0') : '';
+            $value = rtrim(str_replace($f, $r, $cell->getValue()->format('P%yY%mM%dDT%hH%iM%s').$fraction.'S'), 'PT') ?: 'PT0S';
+            if (1 === $cell->getValue()->invert && 'PT0S' !== $value) {
+                $value = '-'.$value;
+            }
             $data .= ' office:value-type="time" office:time-value="'.$value.'">';
             $data .= '<text:p>'.$value.'</text:p>';
             $data .= '</table:table-cell>';
         } elseif ($cell instanceof Cell\ErrorCell) {
             // only writes the error value if it's a string
             $data .= ' office:value-type="string" calcext:value-type="error" office:value="">';
-            $data .= '<text:p>'.$cell->getRawValue().'</text:p>';
+            $data .= '<text:p>'.$this->stringsEscaper->escape($cell->getRawValue()).'</text:p>';
             $data .= '</table:table-cell>';
         } elseif ($cell instanceof Cell\EmptyCell) {
             $data .= '/>';

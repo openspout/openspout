@@ -11,32 +11,32 @@ class StyleManager implements StyleManagerInterface
     /**
      * Nodes used to find relevant information in the styles XML file.
      */
-    final public const XML_NODE_NUM_FMTS = 'numFmts';
-    final public const XML_NODE_NUM_FMT = 'numFmt';
-    final public const XML_NODE_CELL_XFS = 'cellXfs';
-    final public const XML_NODE_XF = 'xf';
+    final public const string XML_NODE_NUM_FMTS = 'numFmts';
+    final public const string XML_NODE_NUM_FMT = 'numFmt';
+    final public const string XML_NODE_CELL_XFS = 'cellXfs';
+    final public const string XML_NODE_XF = 'xf';
 
     /**
      * Attributes used to find relevant information in the styles XML file.
      */
-    final public const XML_ATTRIBUTE_NUM_FMT_ID = 'numFmtId';
-    final public const XML_ATTRIBUTE_FORMAT_CODE = 'formatCode';
-    final public const XML_ATTRIBUTE_APPLY_NUMBER_FORMAT = 'applyNumberFormat';
-    final public const XML_ATTRIBUTE_COUNT = 'count';
+    final public const string XML_ATTRIBUTE_NUM_FMT_ID = 'numFmtId';
+    final public const string XML_ATTRIBUTE_FORMAT_CODE = 'formatCode';
+    final public const string XML_ATTRIBUTE_APPLY_NUMBER_FORMAT = 'applyNumberFormat';
+    final public const string XML_ATTRIBUTE_COUNT = 'count';
 
     /**
      * By convention, default style ID is 0.
      */
-    final public const DEFAULT_STYLE_ID = 0;
+    final public const int DEFAULT_STYLE_ID = 0;
 
-    final public const NUMBER_FORMAT_GENERAL = 'General';
+    final public const string NUMBER_FORMAT_GENERAL = 'General';
 
     /**
      * Mapping between built-in numFmtId and the associated format - for dates only.
      *
      * @see https://msdn.microsoft.com/en-us/library/ff529597(v=office.12).aspx
      */
-    private const builtinNumFmtIdToNumFormatMapping = [
+    private const array builtinNumFmtIdToNumFormatMapping = [
         14 => 'm/d/yyyy', // @NOTE: ECMA spec is 'mm-dd-yy'
         15 => 'd-mmm-yy',
         16 => 'd-mmm',
@@ -311,6 +311,11 @@ class StyleManager implements StyleManagerInterface
 
         // Remove strings in double quotes, as they won't be interpreted as date format characters
         $formatCode = preg_replace('/"[^"]+"/', '', $formatCode);
+        \assert(null !== $formatCode);
+
+        // Remove "General" (e.g. in [General" kg"]) and the character after "_" (it leaves a space as wide as
+        // that character) or "*" (it repeats that character), as their letters are not date format characters
+        $formatCode = preg_replace('/General|(?<!\\\)[_*]./i', '', $formatCode);
         \assert(null !== $formatCode);
 
         // Scientific notation formats (e.g. "0.00E+00" or "0,00E+00") use an exponent code:

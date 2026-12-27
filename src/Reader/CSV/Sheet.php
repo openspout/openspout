@@ -11,16 +11,12 @@ use OpenSpout\Reader\SheetInterface;
  */
 final readonly class Sheet implements SheetInterface
 {
-    /** @var RowIterator To iterate over the CSV's rows */
-    private RowIterator $rowIterator;
-
     /**
      * @param RowIterator $rowIterator Corresponding row iterator
      */
-    public function __construct(RowIterator $rowIterator)
-    {
-        $this->rowIterator = $rowIterator;
-    }
+    public function __construct(
+        private RowIterator $rowIterator,
+    ) {}
 
     public function getRowIterator(): RowIterator
     {

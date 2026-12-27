@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace OpenSpout\Writer\ODS;
 
 use DateInterval;
+use DateTime;
 use DateTimeImmutable;
+use DateTimeInterface;
 use DateTimeZone;
 use DOMElement;
 use DOMNode;
@@ -200,6 +202,64 @@ final class WriterTest extends TestCase
         }
     }
 
+    #[DataProvider('provideAddRowShouldKeepTheSignOfIntervalsCases')]
+    public function testAddRowShouldKeepTheSignOfIntervals(string $duration, bool $isNegative, string $expectedValue): void
+    {
+        $interval = new DateInterval($duration);
+        $interval->invert = (int) $isNegative;
+
+        $fileName = 'test_add_row_should_keep_the_sign_of_intervals.ods';
+        $this->writeToODSFile([Row::fromValues([$interval])], $fileName);
+
+        /** @var DOMElement $sheetXmlNode */
+        $sheetXmlNode = $this->getSheetXmlNode($fileName, 1);
+        $cellNode = $sheetXmlNode->getElementsByTagName('table-cell')->item(0);
+
+        self::assertInstanceOf(DOMElement::class, $cellNode);
+        self::assertSame($expectedValue, $cellNode->getAttribute('office:time-value'));
+        self::assertSame($expectedValue, $cellNode->textContent);
+    }
+
+    public static function provideAddRowShouldKeepTheSignOfIntervalsCases(): iterable
+    {
+        return [
+            'positive' => ['P1DT2H', false, 'P1DT2H'],
+            'negative' => ['P1DT2H', true, '-P1DT2H'],
+            'zero' => ['PT0S', false, 'PT0S'],
+            'negative zero' => ['PT0S', true, 'PT0S'],
+        ];
+    }
+
+    #[DataProvider('provideAddRowShouldKeepTheFractionalSecondsOfIntervalsCases')]
+    public function testAddRowShouldKeepTheFractionalSecondsOfIntervals(DateInterval $interval, string $expectedValue): void
+    {
+        $fileName = 'test_add_row_should_keep_the_fractional_seconds_of_intervals.ods';
+        $this->writeToODSFile([Row::fromValues([$interval])], $fileName);
+
+        /** @var DOMElement $sheetXmlNode */
+        $sheetXmlNode = $this->getSheetXmlNode($fileName, 1);
+        $cellNode = $sheetXmlNode->getElementsByTagName('table-cell')->item(0);
+
+        self::assertInstanceOf(DOMElement::class, $cellNode);
+        self::assertSame($expectedValue, $cellNode->getAttribute('office:time-value'));
+        self::assertSame($expectedValue, $cellNode->textContent);
+    }
+
+    public static function provideAddRowShouldKeepTheFractionalSecondsOfIntervalsCases(): iterable
+    {
+        $start = new DateTimeImmutable('2025-01-01 00:00:00', new DateTimeZone('UTC'));
+
+        return [
+            'fraction only' => [$start->diff($start->modify('+250 milliseconds')), 'PT0.25S'],
+            'negative' => [$start->diff($start->modify('-250 milliseconds')), '-PT0.25S'],
+            'all the microseconds' => [$start->diff($start->modify('+1 second +249 microseconds')), 'PT1.000249S'],
+            'whole tens of seconds' => [$start->diff($start->modify('+10 seconds +500 milliseconds')), 'PT10.5S'],
+            'no seconds' => [$start->diff($start->modify('+1 day +2 hours +500 milliseconds')), 'P1DT2H0.5S'],
+            'no fraction' => [$start->diff($start->modify('+30 seconds')), 'PT30S'],
+            'negative fraction, which a duration cannot have' => [DateInterval::createFromDateString('-250 milliseconds'), 'PT0S'],
+        ];
+    }
+
     public function testAddRowShouldSupportMultipleTypesOfData(): void
     {
         $fileName = 'test_add_row_should_support_multiple_types_of_data.ods';
@@ -222,8 +282,33 @@ final class WriterTest extends TestCase
         $this->assertValueWasWrittenToSheet($fileName, 1, 1); // true is converted to 1
         $this->assertValueWasWrittenToSheet($fileName, 1, 0);
         $this->assertValueWasWrittenToSheet($fileName, 1, 10.2);
-        $this->assertValueWasWrittenToSheet($fileName, 1, '2020-03-04T05:06:07Z');
+        $this->assertValueWasWrittenToSheet($fileName, 1, '2020-03-04T05:06:07');
         $this->assertValueWasWrittenToSheet($fileName, 1, 'P1DT23S');
+    }
+
+    #[DataProvider('provideAddRowShouldWriteDatesAsTheyAreInTheirTimeZoneCases')]
+    public function testAddRowShouldWriteDatesAsTheyAreInTheirTimeZone(DateTimeInterface $date, string $expectedValue): void
+    {
+        $fileName = 'test_add_row_should_write_dates_as_they_are_in_their_time_zone.ods';
+        $this->writeToODSFile([Row::fromValues([$date])], $fileName);
+
+        /** @var DOMElement $sheetXmlNode */
+        $sheetXmlNode = $this->getSheetXmlNode($fileName, 1);
+        $cellNode = $sheetXmlNode->getElementsByTagName('table-cell')->item(0);
+
+        self::assertInstanceOf(DOMElement::class, $cellNode);
+        self::assertSame($expectedValue, $cellNode->getAttribute('office:date-value'));
+        self::assertSame($expectedValue, $cellNode->textContent);
+    }
+
+    public static function provideAddRowShouldWriteDatesAsTheyAreInTheirTimeZoneCases(): iterable
+    {
+        return [
+            'UTC' => [new DateTimeImmutable('2025-01-01', new DateTimeZone('UTC')), '2025-01-01T00:00:00'],
+            'east of UTC, winter' => [new DateTimeImmutable('2025-01-01', new DateTimeZone('Europe/Rome')), '2025-01-01T00:00:00'],
+            'east of UTC, summer' => [new DateTime('2025-07-01 09:30:15', new DateTimeZone('Europe/Rome')), '2025-07-01T09:30:15'],
+            'west of UTC' => [new DateTimeImmutable('2025-12-31 20:00:00', new DateTimeZone('America/New_York')), '2025-12-31T20:00:00'],
+        ];
     }
 
     #[DataProvider('provideAddRowShouldUseNumberColumnsRepeatedForRepeatedValuesCases')]
@@ -281,6 +366,106 @@ final class WriterTest extends TestCase
 
         $this->assertValueWasWritten($fileName, 'calcext:value-type="error"');
         $this->assertValueWasWritten($fileName, '<text:p>#DIV/0</text:p>');
+    }
+
+    #[DataProvider('provideAddRowShouldWriteFormulasCases')]
+    public function testAddRowShouldWriteFormulas(
+        string $formula,
+        bool|DateInterval|DateTimeImmutable|float|int|string|null $computedValue,
+        string $expectedCellXml
+    ): void {
+        $fileName = 'test_add_row_should_write_formulas.ods';
+
+        $this->writeToODSFile([new Row([new Cell\FormulaCell($formula, $computedValue)])], $fileName);
+
+        $this->assertValueWasWritten($fileName, '<table:table-cell table:style-name="ce1"'.$expectedCellXml.'</table:table-row>');
+    }
+
+    public static function provideAddRowShouldWriteFormulasCases(): iterable
+    {
+        yield 'no computed value' => ['=B1+1', null, ' table:formula="msoxl:=B1+1"/>'];
+
+        yield 'special characters' => ['=IF(B1<2,"a & b","")', null, ' table:formula="msoxl:=IF(B1&lt;2,&quot;a &amp; b&quot;,&quot;&quot;)"/>'];
+
+        yield 'integer' => ['=B1+1', 3, ' table:formula="msoxl:=B1+1" office:value-type="float" calcext:value-type="float" office:value="3"><text:p>3</text:p></table:table-cell>'];
+
+        yield 'infinite float' => ['=B1+1', INF, ' table:formula="msoxl:=B1+1"/>'];
+
+        yield 'not a number' => ['=B1+1', NAN, ' table:formula="msoxl:=B1+1"/>'];
+
+        yield 'boolean' => ['=B1=1', true, ' table:formula="msoxl:=B1=1" office:value-type="boolean" calcext:value-type="boolean" office:boolean-value="true"><text:p>1</text:p></table:table-cell>'];
+
+        yield 'string starting with an equals sign' => ['=B1', '=a', ' table:formula="msoxl:=B1" office:value-type="string" calcext:value-type="string"><text:p>=a</text:p></table:table-cell>'];
+
+        yield 'date' => ['=B1', new DateTimeImmutable('2020-03-04 06:00:00'), ' table:formula="msoxl:=B1" office:value-type="date" calcext:value-type="date" office:date-value="2020-03-04T06:00:00"><text:p>2020-03-04T06:00:00</text:p></table:table-cell>'];
+
+        yield 'interval' => ['=B1', new DateInterval('PT6H'), ' table:formula="msoxl:=B1" office:value-type="time" office:time-value="PT6H"><text:p>PT6H</text:p></table:table-cell>'];
+    }
+
+    public function testAddRowShouldNotMergeFormulasWithTheSameText(): void
+    {
+        $fileName = 'test_add_row_should_not_merge_formulas_with_the_same_text.ods';
+
+        $this->writeToODSFile([new Row([
+            new Cell\StringCell('=D1'),
+            new Cell\FormulaCell('=D1', 1),
+            new Cell\FormulaCell('=D1', 2),
+            new Cell\StringCell('=D1'),
+        ])], $fileName);
+
+        $sheetXmlNode = $this->getSheetXmlNode($fileName, 1);
+        self::assertInstanceOf(DOMElement::class, $sheetXmlNode);
+
+        $cells = [];
+        foreach ($sheetXmlNode->getElementsByTagName('table-cell') as $cellNode) {
+            self::assertFalse($cellNode->hasAttribute('table:number-columns-repeated'));
+            $cells[] = [$cellNode->getAttribute('table:formula'), $cellNode->textContent];
+        }
+
+        self::assertSame([['', '=D1'], ['msoxl:=D1', '1'], ['msoxl:=D1', '2'], ['', '=D1']], $cells);
+    }
+
+    public function testAddRowShouldKeepDifferentErrorsApart(): void
+    {
+        $fileName = 'test_add_row_should_keep_different_errors_apart.ods';
+
+        $this->writeToODSFile([new Row([
+            new Cell\ErrorCell('#DIV/0!'),
+            new Cell\ErrorCell('#DIV/0!'),
+            new Cell\ErrorCell('#N/A'),
+            new Cell\EmptyCell(null),
+            new Cell\StringCell('#N/A'),
+            new Cell\ErrorCell('#N/A'),
+        ])], $fileName);
+
+        $sheetXmlNode = $this->getSheetXmlNode($fileName, 1);
+        self::assertInstanceOf(DOMElement::class, $sheetXmlNode);
+
+        $cells = [];
+        foreach ($sheetXmlNode->getElementsByTagName('table-cell') as $cellNode) {
+            $cells[] = [
+                $cellNode->getAttribute('calcext:value-type'),
+                $cellNode->textContent,
+                $cellNode->getAttribute('table:number-columns-repeated'),
+            ];
+        }
+
+        self::assertSame([
+            ['error', '#DIV/0!', '2'],
+            ['error', '#N/A', ''],
+            ['', '', ''],
+            ['string', '#N/A', ''],
+            ['error', '#N/A', ''],
+        ], $cells);
+    }
+
+    public function testAddRowShouldEscapeErrors(): void
+    {
+        $fileName = 'test_add_row_should_escape_errors.ods';
+
+        $this->writeToODSFile([new Row([new Cell\ErrorCell('<a & b>')])], $fileName);
+
+        $this->assertValueWasWritten($fileName, '<text:p>&lt;a &amp; b&gt;</text:p>');
     }
 
     public function testAddRowShouldWriteGivenDataToTheCorrectSheet(): void

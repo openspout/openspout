@@ -21,23 +21,24 @@ final class RowIterator implements RowIteratorInterface
     /**
      * Definition of XML nodes names used to parse data.
      */
-    public const XML_NODE_TABLE = 'table:table';
-    public const XML_NODE_ROW = 'table:table-row';
-    public const XML_NODE_CELL = 'table:table-cell';
-    public const MAX_COLUMNS_EXCEL = 16384;
-    public const MAX_ROWS_EXCEL = 1048576;
+    public const string XML_NODE_TABLE = 'table:table';
+    public const string XML_NODE_ROW = 'table:table-row';
+    public const string XML_NODE_CELL = 'table:table-cell';
+    public const string XML_NODE_COVERED_CELL = 'table:covered-table-cell';
+    public const int MAX_COLUMNS_EXCEL = 16384;
+    public const int MAX_ROWS_EXCEL = 1048576;
 
     /**
      * Maximum number of spaces the "text:c" attributes can expand to within a single row:
      * it matches the maximum number of characters an Excel cell can contain.
      */
-    public const MAX_REPEATED_SPACES_PER_ROW = 32767;
+    public const int MAX_REPEATED_SPACES_PER_ROW = 32767;
 
     /**
      * Definition of XML attribute used to parse data.
      */
-    public const XML_ATTRIBUTE_NUM_ROWS_REPEATED = 'table:number-rows-repeated';
-    public const XML_ATTRIBUTE_NUM_COLUMNS_REPEATED = 'table:number-columns-repeated';
+    public const string XML_ATTRIBUTE_NUM_ROWS_REPEATED = 'table:number-rows-repeated';
+    public const string XML_ATTRIBUTE_NUM_COLUMNS_REPEATED = 'table:number-columns-repeated';
 
     private readonly Options $options;
 
@@ -91,6 +92,8 @@ final class RowIterator implements RowIteratorInterface
         $this->xmlProcessor = $xmlProcessor;
         $this->xmlProcessor->registerCallback(self::XML_NODE_ROW, XMLProcessor::NODE_TYPE_START, [$this, 'processRowStartingNode']);
         $this->xmlProcessor->registerCallback(self::XML_NODE_CELL, XMLProcessor::NODE_TYPE_START, [$this, 'processCellStartingNode']);
+        // Cells hidden by a merged cell still take up their column, so skipping them would shift the next cells
+        $this->xmlProcessor->registerCallback(self::XML_NODE_COVERED_CELL, XMLProcessor::NODE_TYPE_START, [$this, 'processCellStartingNode']);
         $this->xmlProcessor->registerCallback(self::XML_NODE_ROW, XMLProcessor::NODE_TYPE_END, [$this, 'processRowEndingNode']);
         $this->xmlProcessor->registerCallback(self::XML_NODE_TABLE, XMLProcessor::NODE_TYPE_END, [$this, 'processTableEndingNode']);
         $this->options = $options;
@@ -265,7 +268,9 @@ final class RowIterator implements RowIteratorInterface
 
         // if the fetched row is empty, and we don't want to preserve it...
         if (!$this->options->SHOULD_PRESERVE_EMPTY_ROWS && $isEmptyRow) {
-            // ... skip it
+            // ... skip it, without leaving its cells in the next row
+            $this->currentlyProcessedRow = new Row([]);
+
             return XMLProcessor::PROCESSING_CONTINUE;
         }
 

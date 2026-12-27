@@ -15,12 +15,12 @@ final class Password
     /**
      * Shorter passwords are too easy to guess.
      */
-    public const MIN_LENGTH = 12;
+    public const int MIN_LENGTH = 12;
 
     /**
      * Office does not support passwords of more than 255 characters.
      */
-    public const MAX_LENGTH = 255;
+    public const int MAX_LENGTH = 255;
 
     /**
      * @return non-empty-string A random password, made of 44 characters of the base64 alphabet, holding 256 bits of entropy

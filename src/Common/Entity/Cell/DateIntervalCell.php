@@ -11,8 +11,6 @@ use OpenSpout\Common\Entity\Style\Style;
 
 final readonly class DateIntervalCell extends Cell
 {
-    private DateInterval $value;
-
     /**
      * For Excel make sure to set a format onto the style (Style::setFormat()) with the left most unit enclosed with
      *   brackets: '[h]:mm', '[hh]:mm:ss', '[m]:ss', '[s]', etc.
@@ -20,12 +18,11 @@ final readonly class DateIntervalCell extends Cell
      *   will interpret the value as date time and not duration if it is greater or equal 1.
      */
     public function __construct(
-        DateInterval $value,
+        private DateInterval $value,
         ?Style $style = null,
         ?Comment $comment = null,
     ) {
         parent::__construct($style, $comment);
-        $this->value = $value;
     }
 
     public function getValue(): DateInterval

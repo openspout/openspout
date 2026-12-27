@@ -69,6 +69,22 @@ final class SharedStringsManagerTest extends TestCase
         self::assertInstanceOf(InMemoryStrategy::class, $usedCachingStrategy);
     }
 
+    public function testExtractSharedStringsShouldLimitTheStringsInMemoryDespiteTheUnderstatedUniqueCount(): void
+    {
+        // the file declares 1 string, but contains 25: only 2 of them fit in the memory limit
+        $memoryLimit = (CachingStrategyFactory::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB * 3).'KB';
+        $sharedStringsManager = $this->createSharedStringsManager('one_sheet_with_shared_strings_understated_unique_count.xlsx', $memoryLimit);
+        $sharedStringsManager->extractSharedStrings();
+
+        $usedCachingStrategy = ReflectionHelper::getValueOnObject($sharedStringsManager, 'cachingStrategy');
+        self::assertInstanceOf(InMemoryStrategy::class, $usedCachingStrategy);
+        self::assertSame(['s1--A1', 's1--B1'], ReflectionHelper::getValueOnObject($usedCachingStrategy, 'inMemoryCache'));
+
+        self::assertSame('s1--B1', $sharedStringsManager->getStringAtIndex(1));
+        self::assertSame('s1--C1', $sharedStringsManager->getStringAtIndex(2));
+        self::assertSame('s1--E5', $sharedStringsManager->getStringAtIndex(24));
+    }
+
     public function testGetStringAtIndexShouldThrowExceptionForMissingIndexBelowTheOverstatedUniqueCount(): void
     {
         $sharedStringsManager = $this->createSharedStringsManager('one_sheet_with_shared_strings_overstated_unique_count.xlsx');
@@ -138,10 +154,10 @@ final class SharedStringsManagerTest extends TestCase
         ini_set('memory_limit', $originalMemoryLimit);
     }
 
-    private function createSharedStringsManager(string $resourceName = 'one_sheet_with_shared_strings.xlsx'): SharedStringsManager
+    private function createSharedStringsManager(string $resourceName = 'one_sheet_with_shared_strings.xlsx', string $memoryLimit = '1'): SharedStringsManager
     {
         $resourcePath = TestUsingResource::getResourcePath($resourceName);
-        $cachingStrategyFactory = new CachingStrategyFactory(new MemoryLimit('1'));
+        $cachingStrategyFactory = new CachingStrategyFactory(new MemoryLimit($memoryLimit));
         $workbookRelationshipsManager = new WorkbookRelationshipsManager($resourcePath);
 
         $options = new Options(tempFolder: (new TestUsingResource())->getTempFolderPath());

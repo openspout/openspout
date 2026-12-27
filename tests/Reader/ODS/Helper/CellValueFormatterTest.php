@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OpenSpout\Reader\ODS\Helper;
 
+use DateInterval;
 use DOMDocument;
 use DOMElement;
 use OpenSpout\Common\Helper\Escaper\ODS;
@@ -68,7 +69,69 @@ final class CellValueFormatterTest extends TestCase
             'empty string' => ['office:value-type="string"', '', ''],
             'date' => ['office:value-type="date" office:date-value="2016-05-19"', '<text:p>05/19/2016</text:p>', '05/19/2016'],
             'time' => ['office:value-type="time" office:time-value="PT11H29M00S"', '<text:p>11:29</text:p>', '11:29'],
+            'date without text' => ['office:value-type="date" office:date-value="2016-05-19"', '', '2016-05-19'],
+            'time without text' => ['office:value-type="time" office:time-value="PT11H29M00S"', '', 'PT11H29M00S'],
         ];
+    }
+
+    /**
+     * @throws InvalidValueException
+     */
+    #[DataProvider('provideTimeCases')]
+    public function testTime(string $timeValue, string $expectedValue): void
+    {
+        $numRepeatedSpacesLeft = 0;
+        $value = (new CellValueFormatter(false, new ODS()))->extractAndFormatNodeValue($this->getTimeNode($timeValue), $numRepeatedSpacesLeft);
+
+        self::assertInstanceOf(DateInterval::class, $value);
+        self::assertSame($expectedValue, $value->format('%r%y-%m-%d %h:%i:%s.%F'));
+    }
+
+    public static function provideTimeCases(): iterable
+    {
+        return [
+            'positive' => ['P1DT2H', '0-0-1 2:0:0.000000'],
+            'negative' => ['-P1DT2H', '-0-0-1 2:0:0.000000'],
+            'negative, as written by LibreOffice' => ['-PT37H30M55S', '-0-0-0 37:30:55.000000'],
+            'fractional seconds' => ['PT00H30M00.25S', '0-0-0 0:30:0.250000'],
+            'negative fractional seconds' => ['-PT26H00M07.5S', '-0-0-0 26:0:7.500000'],
+            'not truncated to the previous microsecond' => ['PT1.000249S', '0-0-0 0:0:1.000249'],
+            'more digits than microseconds' => ['PT1.1234564S', '0-0-0 0:0:1.123456'],
+            'rounded up to the next microsecond' => ['PT1.1234567S', '0-0-0 0:0:1.123457'],
+            'rounded up to the next second' => ['PT1H2M3.9999999S', '0-0-0 1:2:4.000000'],
+            'rounded up to the next minute' => ['PT1H2M59.9999999S', '0-0-0 1:3:0.000000'],
+            'rounded up to the next hour' => ['-PT25H59M59.999999997S', '-0-0-0 26:0:0.000000'],
+        ];
+    }
+
+    #[DataProvider('provideInvalidTimeCases')]
+    public function testInvalidTime(string $timeValue): void
+    {
+        $numRepeatedSpacesLeft = 0;
+
+        try {
+            (new CellValueFormatter(false, new ODS()))->extractAndFormatNodeValue($this->getTimeNode($timeValue), $numRepeatedSpacesLeft);
+            self::fail('An exception should have been thrown');
+        } catch (InvalidValueException $exception) {
+            self::assertSame($timeValue, $exception->getInvalidValue());
+        }
+    }
+
+    public static function provideInvalidTimeCases(): iterable
+    {
+        return [
+            'empty' => [''],
+            'minus sign only' => ['-'],
+            'two minus signs' => ['--P1D'],
+            'fraction without digits' => ['PT1.S'],
+            'fractional minutes' => ['PT1.5M'],
+            'fraction only' => ['PT.5S'],
+        ];
+    }
+
+    private function getTimeNode(string $timeValue): DOMElement
+    {
+        return $this->getNode("office:value-type=\"time\" office:time-value=\"{$timeValue}\"", '');
     }
 
     /**

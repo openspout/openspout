@@ -21,48 +21,33 @@ final readonly class CellValueFormatter
     /**
      * Definition of all possible cell types.
      */
-    public const CELL_TYPE_INLINE_STRING = 'inlineStr';
-    public const CELL_TYPE_STR = 'str';
-    public const CELL_TYPE_SHARED_STRING = 's';
-    public const CELL_TYPE_BOOLEAN = 'b';
-    public const CELL_TYPE_NUMERIC = 'n';
-    public const CELL_TYPE_DATE = 'd';
-    public const CELL_TYPE_ERROR = 'e';
+    public const string CELL_TYPE_INLINE_STRING = 'inlineStr';
+    public const string CELL_TYPE_STR = 'str';
+    public const string CELL_TYPE_SHARED_STRING = 's';
+    public const string CELL_TYPE_BOOLEAN = 'b';
+    public const string CELL_TYPE_NUMERIC = 'n';
+    public const string CELL_TYPE_DATE = 'd';
+    public const string CELL_TYPE_ERROR = 'e';
 
     /**
      * Definition of XML nodes names used to parse data.
      */
-    public const XML_NODE_VALUE = 'v';
-    public const XML_NODE_INLINE_STRING_VALUE = 't';
-    public const XML_NODE_FORMULA = 'f';
-    public const XML_NODE_INLINE_STRING = 'is';
-    public const XML_NODE_RICH_TEXT_RUN = 'r';
+    public const string XML_NODE_VALUE = 'v';
+    public const string XML_NODE_INLINE_STRING_VALUE = 't';
+    public const string XML_NODE_FORMULA = 'f';
+    public const string XML_NODE_INLINE_STRING = 'is';
+    public const string XML_NODE_RICH_TEXT_RUN = 'r';
 
     /**
      * Definition of XML attributes used to parse data.
      */
-    public const XML_ATTRIBUTE_TYPE = 't';
-    public const XML_ATTRIBUTE_STYLE_ID = 's';
+    public const string XML_ATTRIBUTE_TYPE = 't';
+    public const string XML_ATTRIBUTE_STYLE_ID = 's';
 
     /**
      * Constants used for date formatting.
      */
-    public const NUM_SECONDS_IN_ONE_DAY = 86400;
-
-    /** @var SharedStringsManager Manages shared strings */
-    private SharedStringsManager $sharedStringsManager;
-
-    /** @var StyleManagerInterface Manages styles */
-    private StyleManagerInterface $styleManager;
-
-    /** @var bool Whether date/time values should be returned as PHP objects or be formatted as strings */
-    private bool $shouldFormatDates;
-
-    /** @var bool Whether date/time values should use a calendar starting in 1904 instead of 1900 */
-    private bool $shouldUse1904Dates;
-
-    /** @var XLSX Used to unescape XML data */
-    private XLSX $escaper;
+    public const int NUM_SECONDS_IN_ONE_DAY = 86400;
 
     /**
      * @param SharedStringsManager  $sharedStringsManager Manages shared strings
@@ -72,18 +57,12 @@ final readonly class CellValueFormatter
      * @param XLSX                  $escaper              Used to unescape XML data
      */
     public function __construct(
-        SharedStringsManager $sharedStringsManager,
-        StyleManagerInterface $styleManager,
-        bool $shouldFormatDates,
-        bool $shouldUse1904Dates,
-        XLSX $escaper
-    ) {
-        $this->sharedStringsManager = $sharedStringsManager;
-        $this->styleManager = $styleManager;
-        $this->shouldFormatDates = $shouldFormatDates;
-        $this->shouldUse1904Dates = $shouldUse1904Dates;
-        $this->escaper = $escaper;
-    }
+        private SharedStringsManager $sharedStringsManager,
+        private StyleManagerInterface $styleManager,
+        private bool $shouldFormatDates,
+        private bool $shouldUse1904Dates,
+        private XLSX $escaper,
+    ) {}
 
     /**
      * Returns the (unescaped) correctly marshalled, cell value associated to the given XML node.
@@ -185,9 +164,7 @@ final readonly class CellValueFormatter
      */
     private function formatStrCellValue(string $nodeValue): string
     {
-        $escapedCellValue = trim($nodeValue);
-
-        return $this->escaper->unescape($escapedCellValue);
+        return $this->escaper->unescape($nodeValue);
     }
 
     /**
@@ -223,12 +200,16 @@ final readonly class CellValueFormatter
 
     private function formatExcelDateIntervalValue(float $nodeValue, string $excelFormat): DateInterval|string
     {
-        $dateInterval = DateIntervalFormatHelper::createDateIntervalFromHours($nodeValue);
         if ($this->shouldFormatDates) {
+            $dateInterval = DateIntervalFormatHelper::createDateIntervalFromHours(
+                $nodeValue,
+                DateIntervalFormatHelper::getNumDecimals($excelFormat),
+            );
+
             return DateIntervalFormatHelper::formatDateInterval($dateInterval, $excelFormat);
         }
 
-        return $dateInterval;
+        return DateIntervalFormatHelper::createDateIntervalFromHours($nodeValue);
     }
 
     /**

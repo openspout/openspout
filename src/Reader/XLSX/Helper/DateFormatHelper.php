@@ -22,8 +22,7 @@ final readonly class DateFormatHelper
         self::KEY_GENERAL => [
             // Time
             'am/pm' => 'A',  // Uppercase Ante meridiem and Post meridiem
-            ':mm' => ':i', // Minutes with leading zeros - if preceded by a ":" (otherwise month)
-            'mm:' => 'i:', // Minutes with leading zeros - if followed by a ":" (otherwise month)
+            'a/p' => 'A',  // Uppercase Ante meridiem and Post meridiem ("A/P" should only show the 1st letter...)
             'ss' => 's',  // Seconds, with leading zeros
             '.s' => '',   // Ignore (fractional seconds format does not exist in PHP)
 
@@ -62,10 +61,19 @@ final readonly class DateFormatHelper
      */
     public static function toPHPDateFormat(string $excelDateFormat): string
     {
-        // Remove brackets potentially present at the beginning of the format string
-        // and text portion of the format at the end of it (starting with ";")
+        // Remove the codes in brackets (locale, color, numeral shape...), there can be several of them:
+        // [[ENG][$-409]d-mmm-yyyy] or [[DBNum1][$-804]yyyy]. Quoted and backslash-escaped brackets are literals,
+        // and the elapsed time codes ([h], [mm]...) are not removed as they stand for a value.
         // See §18.8.31 of ECMA-376 for more detail.
-        $dateFormat = preg_replace('/^(?:\[\$[^\]]+?\])?([^;]*).*/', '$1', $excelDateFormat);
+        $dateFormat = preg_replace(
+            '/(?:"[^"]*"|\\\.)(*SKIP)(*FAIL)|\[(?!(?:h+|m+|s+)\])[^\]]+\]/i',
+            '',
+            $excelDateFormat
+        );
+        \assert(null !== $dateFormat);
+
+        // Remove the text portion of the format at the end of it (starting with ";")
+        $dateFormat = preg_replace('/^([^;]*).*/', '$1', $dateFormat);
         \assert(null !== $dateFormat);
 
         // A backslash makes the next character a literal. Letters must stay literal in the PHP format too,
@@ -84,6 +92,8 @@ final readonly class DateFormatHelper
             return $matches[0];
         }, $dateFormat);
         \assert(null !== $dateFormat);
+
+        $dateFormat = self::transformMinutes($dateFormat);
 
         // Double quotes are used to escape characters that must not be interpreted.
         // For instance, ["Day " dd] should result in "Day 13" and we should not try to interpret "D", "a", "y"
@@ -111,6 +121,9 @@ final readonly class DateFormatHelper
             $generalMapping = self::excelDateFormatToPHPDateFormatMapping[self::KEY_GENERAL];
             if (str_contains($dateFormatPart, 'am/pm')) {
                 $generalMapping['am/pm'] = 'a'; // Lowercase "am/pm" shows a lowercase "am" or "pm"
+            }
+            if (str_contains($dateFormatPart, 'a/p')) {
+                $generalMapping['a/p'] = 'a';
             }
             $transformedPart = strtr($transformedPart, $generalMapping);
 
@@ -141,12 +154,36 @@ final readonly class DateFormatHelper
     }
 
     /**
+     * "m" and "mm" are the minutes right after the hours or right before the seconds, otherwise the month.
+     * Only literals can be in between, like in [h:mm], [hh"h"mm] or [mm"m"ss].
+     */
+    private static function transformMinutes(string $dateFormat): string
+    {
+        // Quoted text is skipped, its letters are not date codes
+        $quotedText = '"[^"]*"(*SKIP)(*FAIL)|';
+        $literals = '(?:"[^"]*"|[^a-z"])*';
+
+        $dateFormat = preg_replace(
+            [
+                '/'.$quotedText.'(h'.$literals.')mm?(?!m)/i',
+                '/'.$quotedText.'(?<!m)mm?('.$literals.'s)/i',
+            ],
+            ['$1i', 'i$1'],
+            $dateFormat
+        );
+        \assert(null !== $dateFormat);
+
+        return $dateFormat;
+    }
+
+    /**
      * @param string $excelDateFormat Date format as defined by Excel
      *
      * @return bool Whether the given date format has the 12-hour format marker
      */
     private static function has12HourFormatMarker(string $excelDateFormat): bool
     {
-        return false !== stripos($excelDateFormat, 'am/pm');
+        return false !== stripos($excelDateFormat, 'am/pm')
+            || false !== stripos($excelDateFormat, 'a/p');
     }
 }

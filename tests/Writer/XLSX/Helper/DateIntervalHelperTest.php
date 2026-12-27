@@ -52,6 +52,13 @@ final class DateIntervalHelperTest extends TestCase
         ];
     }
 
+    public function testToExcelKeepsFractionalSeconds(): void
+    {
+        $interval = self::diff('2025-01-01 00:00:00', '2025-01-02 00:00:01.25');
+        self::assertEqualsWithDelta(1 + 1.25 / 86400, DateIntervalHelper::toExcel($interval), 1E-12);
+        self::assertEqualsWithDelta(-1 - 1.25 / 86400, DateIntervalHelper::toExcel(self::invert($interval)), 1E-12);
+    }
+
     private static function diff(string $start, string $end): DateInterval
     {
         $utc = new DateTimeZone('UTC');

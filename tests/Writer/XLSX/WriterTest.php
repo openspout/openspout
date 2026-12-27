@@ -255,6 +255,7 @@ final class WriterTest extends TestCase
             properties: new Properties(
                 customProperties: [
                     'test' => 'Test',
+                    '2024' => 'Numeric name',
                 ]
             ),
         );
@@ -266,6 +267,7 @@ final class WriterTest extends TestCase
         $xmlContents = file_get_contents('zip://'.$pathToWorkbookFile);
         self::assertNotFalse($xmlContents);
         self::assertStringContainsString('<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="2" name="test"><vt:lpwstr>Test</vt:lpwstr></property>', $xmlContents);
+        self::assertStringContainsString('<property fmtid="{D5CDD505-2E9C-101B-9397-08002B2CF9AE}" pid="3" name="2024"><vt:lpwstr>Numeric name</vt:lpwstr></property>', $xmlContents);
 
         $contentTypesXmlContents = file_get_contents('zip://'.$resourcePath.'#[Content_Types].xml');
         self::assertNotFalse($contentTypesXmlContents);
@@ -274,6 +276,29 @@ final class WriterTest extends TestCase
         $relsXmlContents = file_get_contents('zip://'.$resourcePath.'#_rels/.rels');
         self::assertNotFalse($relsXmlContents);
         self::assertStringContainsString('<Relationship Id="rId4" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties" Target="docProps/custom.xml"/>', $relsXmlContents);
+    }
+
+    public function testSetPropertiesDoesNotEscapeCarriageReturns(): void
+    {
+        $fileName = 'test_set_properties_does_not_escape_carriage_returns.xlsx';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+        $options = new Options(
+            properties: new Properties(
+                description: "first\r\nsecond",
+                customProperties: ['note' => "a\rb"],
+            )
+        );
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+        $writer->close();
+
+        $coreXmlContents = file_get_contents('zip://'.$resourcePath.'#docProps/core.xml');
+        self::assertIsString($coreXmlContents);
+        self::assertStringContainsString("<dc:description>first\r\nsecond</dc:description>", $coreXmlContents);
+
+        $customXmlContents = file_get_contents('zip://'.$resourcePath.'#docProps/custom.xml');
+        self::assertIsString($customXmlContents);
+        self::assertStringContainsString("<vt:lpwstr>a\rb</vt:lpwstr>", $customXmlContents);
     }
 
     public function testSetPropertiesEscapesXmlSpecialCharacters(): void
@@ -514,11 +539,12 @@ final class WriterTest extends TestCase
         ];
     }
 
-    public function testComputedValueOfAFormulaIsReadBack(): void
+    #[DataProvider('provideComputedValueOfAFormulaIsReadBackCases')]
+    public function testComputedValueOfAFormulaIsReadBack(string $formula, int|string $computedValue): void
     {
         $fileName = 'test_computed_value_of_a_formula_is_read_back.xlsx';
 
-        $this->writeToXLSXFile([new Row([new Cell\FormulaCell('=B1+1', 3)])], $fileName);
+        $this->writeToXLSXFile([new Row([new Cell\FormulaCell($formula, $computedValue)])], $fileName);
 
         $reader = new Reader();
         $reader->open((new TestUsingResource())->getGeneratedResourcePath($fileName));
@@ -531,8 +557,22 @@ final class WriterTest extends TestCase
         $reader->close();
 
         self::assertInstanceOf(Cell\FormulaCell::class, $cell);
-        self::assertSame('=B1+1', $cell->getValue());
-        self::assertEquals(3, $cell->getComputedValue());
+        self::assertSame($formula, $cell->getValue());
+        self::assertSame($computedValue, $cell->getComputedValue());
+    }
+
+    /**
+     * @return iterable<array{string, int|string}>
+     */
+    public static function provideComputedValueOfAFormulaIsReadBackCases(): iterable
+    {
+        yield 'number' => ['=B1+1', 3];
+
+        yield 'text with surrounding spaces' => ['=" 00123 "', ' 00123 '];
+
+        yield 'single space' => ['=" "', ' '];
+
+        yield 'empty string' => ['=""', ''];
     }
 
     public function testAddRowShouldWriteGivenDataToTheCorrectSheet(): void
@@ -654,6 +694,81 @@ final class WriterTest extends TestCase
         $this->writeToXLSXFile($dataRows, $fileName);
 
         $this->assertInlineDataWasWrittenToSheet($fileName, 1, 'control _x0015_ character');
+    }
+
+    public function testAddRowShouldEscapeCarriageReturnsInInlineStrings(): void
+    {
+        $fileName = 'test_add_row_should_escape_carriage_returns_inline.xlsx';
+        $dataRows = [
+            Row::fromValues(["a\rb", "c\r\nd"]),
+        ];
+
+        $this->writeToXLSXFile($dataRows, $fileName, true);
+
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, 'a_x000D_b');
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, "c_x000D_\nd");
+    }
+
+    public function testAddRowShouldEscapeCarriageReturnsInSharedStrings(): void
+    {
+        $fileName = 'test_add_row_should_escape_carriage_returns_shared.xlsx';
+        $dataRows = [
+            Row::fromValues(["a\rb", "c\r\nd"]),
+        ];
+
+        $this->writeToXLSXFile($dataRows, $fileName, false);
+
+        $this->assertSharedStringWasWritten($fileName, 'a_x000D_b');
+        $this->assertSharedStringWasWritten($fileName, "c_x000D_\nd");
+    }
+
+    public function testCarriageReturnsSurviveWritingAndReading(): void
+    {
+        $values = ["a\rb", "c\r\nd", "e\nf", '_x000D_'];
+
+        foreach ([true, false] as $shouldUseInlineStrings) {
+            $fileName = 'test_carriage_returns_survive_'.($shouldUseInlineStrings ? 'inline' : 'shared').'.xlsx';
+            $this->writeToXLSXFile([Row::fromValues($values)], $fileName, $shouldUseInlineStrings);
+
+            $reader = new Reader();
+            $reader->open((new TestUsingResource())->getGeneratedResourcePath($fileName));
+            $rows = [];
+            foreach ($reader->getSheetIterator() as $sheet) {
+                foreach ($sheet->getRowIterator() as $row) {
+                    $rows[] = $row->toArray();
+                }
+            }
+            $reader->close();
+
+            self::assertSame([$values], $rows);
+        }
+    }
+
+    public function testAddRowShouldNotEscapeCarriageReturnsInFormulas(): void
+    {
+        $fileName = 'test_add_row_should_not_escape_carriage_returns_in_formulas.xlsx';
+        $row = new Row([new Cell\FormulaCell("=1+\r\n2", "a\rb")]);
+
+        $this->writeToXLSXFile([$row], $fileName);
+
+        // the computed value is a string, so its carriage return is escaped
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, "<f>1+\r\n2</f><v>a_x000D_b</v>");
+
+        $reader = new Reader();
+        $reader->open((new TestUsingResource())->getGeneratedResourcePath($fileName));
+        $cells = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $readRow) {
+                $cells = $readRow->cells;
+            }
+        }
+        $reader->close();
+
+        self::assertCount(1, $cells);
+        self::assertInstanceOf(Cell\FormulaCell::class, $cells[0]);
+        // the XML parser reads the line break in the formula as "\n"
+        self::assertSame("=1+\n2", $cells[0]->getValue());
+        self::assertSame("a\rb", $cells[0]->getComputedValue());
     }
 
     public function testAddRowShouldEscapeXmlNonCharacters(): void

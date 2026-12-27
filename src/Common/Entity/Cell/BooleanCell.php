@@ -10,15 +10,12 @@ use OpenSpout\Common\Entity\Style\Style;
 
 final readonly class BooleanCell extends Cell
 {
-    private bool $value;
-
     public function __construct(
-        bool $value,
+        private bool $value,
         ?Style $style = null,
         ?Comment $comment = null,
     ) {
         parent::__construct($style, $comment);
-        $this->value = $value;
     }
 
     public function getValue(): bool
