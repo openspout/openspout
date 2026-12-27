@@ -20,25 +20,25 @@ use SensitiveParameter;
  */
 final class AgileEncryptor
 {
-    public const SEGMENT_SIZE = 4096;
+    public const int SEGMENT_SIZE = 4096;
 
-    private const KEY_BITS = 256;
-    private const KEY_SIZE = 32;
+    private const int KEY_BITS = 256;
+    private const int KEY_SIZE = 32;
 
     /**
      * SHA-512 is what Excel writes: LibreOffice refuses to open files using SHA-256.
      */
-    private const HASH_ALGORITHM = 'sha512';
-    private const HASH_SIZE = 64;
-    private const SPIN_COUNT = 100000;
-    private const SALT_SIZE = 16;
-    private const BLOCK_SIZE = 16;
+    private const string HASH_ALGORITHM = 'sha512';
+    private const int HASH_SIZE = 64;
+    private const int SPIN_COUNT = 100000;
+    private const int SALT_SIZE = 16;
+    private const int BLOCK_SIZE = 16;
 
-    private const BLOCK_KEY_VERIFIER_INPUT = "\xFE\xA7\xD2\x76\x3B\x4B\x9E\x79";
-    private const BLOCK_KEY_VERIFIER_VALUE = "\xD7\xAA\x0F\x6D\x30\x61\x34\x4E";
-    private const BLOCK_KEY_KEY_VALUE = "\x14\x6E\x0B\xE7\xAB\xAC\xD0\xD6";
-    private const BLOCK_KEY_HMAC_KEY = "\x5F\xB2\xAD\x01\x0C\xB9\xE1\xF6";
-    private const BLOCK_KEY_HMAC_VALUE = "\xA0\x67\x7F\x02\xB2\x2C\x84\x33";
+    private const string BLOCK_KEY_VERIFIER_INPUT = "\xFE\xA7\xD2\x76\x3B\x4B\x9E\x79";
+    private const string BLOCK_KEY_VERIFIER_VALUE = "\xD7\xAA\x0F\x6D\x30\x61\x34\x4E";
+    private const string BLOCK_KEY_KEY_VALUE = "\x14\x6E\x0B\xE7\xAB\xAC\xD0\xD6";
+    private const string BLOCK_KEY_HMAC_KEY = "\x5F\xB2\xAD\x01\x0C\xB9\xE1\xF6";
+    private const string BLOCK_KEY_HMAC_VALUE = "\xA0\x67\x7F\x02\xB2\x2C\x84\x33";
 
     private readonly string $packageSalt;
     private readonly string $packageKey;

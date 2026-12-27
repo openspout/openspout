@@ -29,7 +29,7 @@ final class CommentsManager
             <commentList>
         EOD;
 
-    public const COMMENTS_XML_FILE_FOOTER = <<<'EOD'
+    public const string COMMENTS_XML_FILE_FOOTER = <<<'EOD'
             </commentList>
         </comments>
         EOD;
