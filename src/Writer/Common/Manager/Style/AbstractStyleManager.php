@@ -13,12 +13,9 @@ use OpenSpout\Common\Entity\Style\Style;
  */
 abstract readonly class AbstractStyleManager implements StyleManagerInterface
 {
-    protected AbstractStyleRegistry $styleRegistry;
-
-    public function __construct(AbstractStyleRegistry $styleRegistry)
-    {
-        $this->styleRegistry = $styleRegistry;
-    }
+    public function __construct(
+        protected AbstractStyleRegistry $styleRegistry,
+    ) {}
 
     /**
      * Registers the given style as a used style.

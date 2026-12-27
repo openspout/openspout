@@ -33,15 +33,10 @@ final readonly class EncodingHelper
     /** @var array<string, string> Map representing the encodings supporting BOMs (key) and their associated BOM (value) */
     private array $supportedEncodingsWithBom;
 
-    private bool $canUseIconv;
-
-    private bool $canUseMbString;
-
-    public function __construct(bool $canUseIconv, bool $canUseMbString)
-    {
-        $this->canUseIconv = $canUseIconv;
-        $this->canUseMbString = $canUseMbString;
-
+    public function __construct(
+        private bool $canUseIconv,
+        private bool $canUseMbString,
+    ) {
         $this->supportedEncodingsWithBom = [
             self::ENCODING_UTF8 => self::BOM_UTF8,
             self::ENCODING_UTF16_LE => self::BOM_UTF16_LE,

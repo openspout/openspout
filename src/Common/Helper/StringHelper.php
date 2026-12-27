@@ -9,13 +9,12 @@ namespace OpenSpout\Common\Helper;
  */
 final readonly class StringHelper
 {
-    /** @var bool Whether the mbstring extension is loaded */
-    private bool $hasMbstringSupport;
-
-    public function __construct(bool $hasMbstringSupport)
-    {
-        $this->hasMbstringSupport = $hasMbstringSupport;
-    }
+    /**
+     * @param bool $hasMbstringSupport Whether the mbstring extension is loaded
+     */
+    public function __construct(
+        private bool $hasMbstringSupport,
+    ) {}
 
     public static function factory(): self
     {
