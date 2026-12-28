@@ -118,7 +118,7 @@ final class SharedStringsManager
             // Remove what was cached so far (e.g. temp files): the reader will not be opened, so it will not be closed
             $this->cleanup();
 
-            throw new IOException("The sharedStrings.xml file is invalid and cannot be read. [{$exception->getMessage()}]");
+            throw new IOException("The sharedStrings.xml file is invalid and cannot be read. [{$exception->getMessage()}]", previous: $exception);
         } finally {
             $xmlReader->close();
         }

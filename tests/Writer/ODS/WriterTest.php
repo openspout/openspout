@@ -19,6 +19,7 @@ use OpenSpout\Common\Exception\InvalidArgumentException;
 use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Common\Exception\UnsupportedTypeException;
 use OpenSpout\Common\Helper\StringHelper;
+use OpenSpout\Reader\ODS\Reader;
 use OpenSpout\Reader\Wrapper\XMLReader;
 use OpenSpout\TestUsingResource;
 use OpenSpout\Writer\AutoFilter;
@@ -580,6 +581,31 @@ final class WriterTest extends TestCase
 
         $this->assertValueWasWrittenToSheet($fileName, 1, 'I have');
         $this->assertValueWasWrittenToSheet($fileName, 1, 'a dream');
+    }
+
+    public function testAddRowShouldNotDoubleCRLFNewLines(): void
+    {
+        $fileName = 'test_add_row_should_not_double_crlf_new_lines.ods';
+        $this->writeToODSFile([Row::fromValues(["a\r\nb", "c\rd", "e\r\n\r\nf", "\r\ng\r\n"])], $fileName);
+
+        $xml = $this->getSheetXmlNodeAsString($fileName, 1);
+        self::assertStringContainsString('<text:p>a</text:p><text:p>b</text:p>', $xml);
+        self::assertStringContainsString('<text:p>c</text:p><text:p>d</text:p>', $xml);
+        self::assertStringContainsString('<text:p>e</text:p><text:p/><text:p>f</text:p>', $xml);
+        self::assertStringContainsString('<text:p/><text:p>g</text:p><text:p/>', $xml);
+
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+        $reader = new Reader();
+        $reader->open($resourcePath);
+        $rows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $rows[] = $row->toArray();
+            }
+        }
+        $reader->close();
+
+        self::assertSame([["a\nb", "c\nd", "e\n\nf", "\ng\n"]], $rows);
     }
 
     public function testAddRowShouldCollapseVisibilityOfHiddenRowsOnly(): void

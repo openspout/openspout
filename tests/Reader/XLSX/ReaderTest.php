@@ -14,6 +14,7 @@ use OpenSpout\Common\Entity\Cell\NumericCell;
 use OpenSpout\Common\Entity\Cell\StringCell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Exception\IOException;
+use OpenSpout\Reader\Exception\XMLProcessingException;
 use OpenSpout\Reader\XLSX\Manager\SharedStringsCaching\CachingStrategyFactory;
 use OpenSpout\Reader\XLSX\Manager\SharedStringsCaching\MemoryLimit;
 use OpenSpout\TestUsingResource;
@@ -814,6 +815,7 @@ final class ReaderTest extends TestCase
             self::fail('An exception should have been thrown');
         } catch (IOException $ioException) {
             self::assertStringContainsString('The sharedStrings.xml file is invalid and cannot be read.', $ioException->getMessage());
+            self::assertInstanceOf(XMLProcessingException::class, $ioException->getPrevious());
         } finally {
             $reader->close();
         }
