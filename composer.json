@@ -33,7 +33,8 @@
         "ext-filter": "*",
         "ext-libxml": "*",
         "ext-xmlreader": "*",
-        "ext-zip": "*"
+        "ext-zip": "*",
+        "symfony/polyfill-php84": "^1.43"
     },
     "require-dev": {
         "ext-fileinfo": "*",
