@@ -43,16 +43,15 @@ final readonly class BorderHelper
         $definition = 'fo:border-%s="%s"';
 
         if (BorderStyle::NONE === $borderPart->style) {
-            $borderPartDefinition = \sprintf($definition, $borderPart->name->value, 'none');
-        } else {
-            $attributes = [
-                self::widthMap[$borderPart->width->name],
-                self::styleMap[$borderPart->style->name],
-                '#'.$borderPart->color,
-            ];
-            $borderPartDefinition = \sprintf($definition, $borderPart->name->value, implode(' ', $attributes));
+            return \sprintf($definition, $borderPart->name->value, 'none');
         }
 
-        return $borderPartDefinition;
+        $attributes = [
+            self::widthMap[$borderPart->width->name],
+            self::styleMap[$borderPart->style->name],
+            '#'.$borderPart->color,
+        ];
+
+        return \sprintf($definition, $borderPart->name->value, implode(' ', $attributes));
     }
 }

@@ -117,13 +117,12 @@ class StyleManager implements StyleManagerInterface
         \assert(\is_int($numFmtId));
 
         if ($this->isNumFmtIdBuiltInDateFormat($numFmtId)) {
-            $numberFormatCode = self::builtinNumFmtIdToNumFormatMapping[$numFmtId];
-        } else {
-            $customNumberFormats = $this->getCustomNumberFormats();
-            $numberFormatCode = $customNumberFormats[$numFmtId] ?? '';
+            return self::builtinNumFmtIdToNumFormatMapping[$numFmtId];
         }
 
-        return $numberFormatCode;
+        $customNumberFormats = $this->getCustomNumberFormats();
+
+        return $customNumberFormats[$numFmtId] ?? '';
     }
 
     /**

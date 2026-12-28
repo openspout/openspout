@@ -28,16 +28,15 @@ final class XMLReader extends \XMLReader
      */
     public function openFileInZip(string $zipFilePath, string $fileInsideZipPath): bool
     {
-        $wasOpenSuccessful = false;
         $realPathURI = $this->getRealPathURIForFileInZip($zipFilePath, $fileInsideZipPath);
 
         // We need to check first that the file we are trying to read really exist because:
         //  - PHP emits a warning when trying to open a file that does not exist.
         if ($this->fileExistsWithinZip($realPathURI)) {
-            $wasOpenSuccessful = $this->open($realPathURI, null, LIBXML_NONET);
+            return $this->open($realPathURI, null, LIBXML_NONET);
         }
 
-        return $wasOpenSuccessful;
+        return false;
     }
 
     /**

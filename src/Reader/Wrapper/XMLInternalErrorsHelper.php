@@ -65,13 +65,12 @@ trait XMLInternalErrorsHelper
      */
     private function getLastXMLErrorMessage(): string
     {
-        $errorMessage = '';
         $error = libxml_get_last_error();
 
         if (false !== $error) {
-            $errorMessage = trim($error->message);
+            return trim($error->message);
         }
 
-        return $errorMessage;
+        return '';
     }
 }

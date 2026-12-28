@@ -277,12 +277,11 @@ final readonly class CellValueFormatter
         if ($this->shouldFormatDates) {
             $styleNumberFormatCode = $this->styleManager->getNumberFormatCode($cellStyleId);
             $phpDateFormat = DateFormatHelper::toPHPDateFormat($styleNumberFormatCode);
-            $cellValue = $dateObj->format($phpDateFormat);
-        } else {
-            $cellValue = $dateObj;
+
+            return $dateObj->format($phpDateFormat);
         }
 
-        return $cellValue;
+        return $dateObj;
     }
 
     /**
