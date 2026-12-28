@@ -46,13 +46,13 @@ final class Sheet
 
     private ?AutoFilter $autoFilter = null;
 
-    private ColumnWidthContainer $COLUMN_WIDTHS;
+    private readonly ColumnWidthContainer $COLUMN_WIDTHS;
 
-    private ColumnHiddenContainer $COLUMN_HIDDEN;
+    private readonly ColumnHiddenContainer $COLUMN_HIDDEN;
 
-    private ColumnCollapsedContainer $COLUMN_COLLAPSED;
+    private readonly ColumnCollapsedContainer $COLUMN_COLLAPSED;
 
-    private ColumnOutlineLevelContainer $COLUMN_OUTLINE_LEVEL;
+    private readonly ColumnOutlineLevelContainer $COLUMN_OUTLINE_LEVEL;
 
     /** @var string rows to repeat at top */
     private ?string $printTitleRows = null;
