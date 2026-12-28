@@ -203,7 +203,7 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
         if ($cell instanceof Cell\StringCell) {
             $data .= ' office:value-type="string" calcext:value-type="string">';
 
-            $cellValueLines = explode("\n", $cell->getValue());
+            $cellValueLines = explode("\n", str_replace(["\r\n", "\r"], "\n", $cell->getValue()));
             foreach ($cellValueLines as $cellValueLine) {
                 $data .= '<text:p>'.$this->stringsEscaper->escape($cellValueLine).'</text:p>';
             }
