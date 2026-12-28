@@ -224,17 +224,10 @@ abstract class AbstractWorkbookManager implements WorkbookManagerInterface
      */
     private function getWorksheetFromExternalSheet(Sheet $sheet): ?Worksheet
     {
-        $worksheetFound = null;
-
-        foreach ($this->getWorksheets() as $worksheet) {
-            if ($worksheet->getExternalSheet() === $sheet) {
-                $worksheetFound = $worksheet;
-
-                break;
-            }
-        }
-
-        return $worksheetFound;
+        return array_find(
+            $this->getWorksheets(),
+            static fn (Worksheet $worksheet): bool => $worksheet->getExternalSheet() === $sheet,
+        );
     }
 
     /**

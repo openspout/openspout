@@ -128,12 +128,9 @@ final class SheetManager
      */
     private function isNameUnique(string $name, Sheet $sheet): bool
     {
-        foreach ($this->sheetsNameUsed as $sheetIndex => $sheetName) {
-            if ($sheetIndex !== $sheet->getIndex() && $this->stringHelper->isEqualIgnoringCase($sheetName, $name)) {
-                return false;
-            }
-        }
-
-        return true;
+        return array_all(
+            $this->sheetsNameUsed,
+            fn (string $sheetName, int $sheetIndex): bool => $sheetIndex === $sheet->getIndex() || !$this->stringHelper->isEqualIgnoringCase($sheetName, $name),
+        );
     }
 }
