@@ -118,12 +118,11 @@ abstract class AbstractReader implements ReaderInterface
      */
     private function getStreamWrapperScheme(string $filePath): ?string
     {
-        $streamScheme = null;
         if (1 === preg_match('/^(\w+):\/\//', $filePath, $matches)) {
-            $streamScheme = $matches[1];
+            return $matches[1];
         }
 
-        return $streamScheme;
+        return null;
     }
 
     /**

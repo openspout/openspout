@@ -259,12 +259,11 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
         }
 
         if ($this->options->SHOULD_USE_INLINE_STRINGS) {
-            $cellXMLFragment = ' t="inlineStr"><is><t>'.$this->stringsEscaper->escape($cellValue).'</t></is></c>';
-        } else {
-            $sharedStringId = $this->sharedStringsManager->writeString($cellValue);
-            $cellXMLFragment = ' t="s"><v>'.$sharedStringId.'</v></c>';
+            return ' t="inlineStr"><is><t>'.$this->stringsEscaper->escape($cellValue).'</t></is></c>';
         }
 
-        return $cellXMLFragment;
+        $sharedStringId = $this->sharedStringsManager->writeString($cellValue);
+
+        return ' t="s"><v>'.$sharedStringId.'</v></c>';
     }
 }
