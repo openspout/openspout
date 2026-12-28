@@ -43,6 +43,14 @@ final class DateFormatHelperTest extends TestCase
             ['yyyy-mm-dd\THH:MM:SS.s', 'Y-m-d\TH:i:s'],
             ['d\-m\-yyyy', 'j-n-Y'],
             ['dd\ \d\a\y\s', 'd \d\a\y\s'],
+            // "_" leaves a space as wide as the next character, "*" fills the cell with the next character
+            ['d/m/yyyy_)', 'j/n/Y '],
+            ['_-dd/mm/yyyy_d', ' d/m/Y '],
+            ['* yyyy-mm-dd', 'Y-m-d'],
+            ['yyyy*dmm', 'Ym'],
+            ['yyyy_€mm*€', 'Y m'],
+            ['yyyy\_mm\*dd', 'Y_m*d'],
+            ['yyyy"_m*d"', 'Y\_\m\*\d'],
             // The 12-hour marker applies to hours outside of the part containing it
             ['h:mm\h AM/PM', 'g:i\h A'],
             ['h:mm "h" AM/PM', 'g:i \h A'],

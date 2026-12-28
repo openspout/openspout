@@ -76,6 +76,15 @@ final readonly class DateFormatHelper
         $dateFormat = preg_replace('/^([^;]*).*/', '$1', $dateFormat);
         \assert(null !== $dateFormat);
 
+        // "_" leaves a space as wide as the next character, and "*" repeats the next character to fill the cell.
+        // For instance, [d/m/yyyy_)] should result in [j/n/Y ] and not [j/n/Y_)]
+        $dateFormat = preg_replace(
+            ['/(?:"[^"]*"|\\\.)(*SKIP)(*FAIL)|_./u', '/(?:"[^"]*"|\\\.)(*SKIP)(*FAIL)|\*./u'],
+            [' ', ''],
+            $dateFormat
+        );
+        \assert(null !== $dateFormat);
+
         // A backslash makes the next character a literal. Letters must stay literal in the PHP format too,
         // so they are turned into quoted text, handled below. Other characters are never PHP format
         // characters, so the backslash can simply be dropped.
