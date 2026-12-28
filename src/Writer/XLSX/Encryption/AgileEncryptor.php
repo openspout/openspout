@@ -18,7 +18,7 @@ use SensitiveParameter;
  *
  * @internal
  */
-final class AgileEncryptor
+final readonly class AgileEncryptor
 {
     public const int SEGMENT_SIZE = 4096;
 
@@ -40,14 +40,14 @@ final class AgileEncryptor
     private const string BLOCK_KEY_HMAC_KEY = "\x5F\xB2\xAD\x01\x0C\xB9\xE1\xF6";
     private const string BLOCK_KEY_HMAC_VALUE = "\xA0\x67\x7F\x02\xB2\x2C\x84\x33";
 
-    private readonly string $packageSalt;
-    private readonly string $packageKey;
-    private readonly string $passwordSalt;
-    private readonly string $encryptedVerifierInput;
-    private readonly string $encryptedVerifierValue;
-    private readonly string $encryptedKeyValue;
-    private readonly string $hmacKey;
-    private readonly HashContext $hmac;
+    private string $packageSalt;
+    private string $packageKey;
+    private string $passwordSalt;
+    private string $encryptedVerifierInput;
+    private string $encryptedVerifierValue;
+    private string $encryptedKeyValue;
+    private string $hmacKey;
+    private HashContext $hmac;
 
     /**
      * @param string $password UTF-16LE encoded password

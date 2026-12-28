@@ -92,7 +92,7 @@ final class SheetIterator implements SheetIteratorInterface
             $this->sheetsVisibility = $this->readSheetsVisibility();
             $this->hasFoundSheet = $this->xmlReader->readUntilNodeFound(self::XML_NODE_TABLE);
         } catch (XMLProcessingException $exception) {
-            throw new IOException("The content.xml file is invalid and cannot be read. [{$exception->getMessage()}]");
+            throw new IOException("The content.xml file is invalid and cannot be read. [{$exception->getMessage()}]", previous: $exception);
         }
 
         $this->currentSheetIndex = 0;

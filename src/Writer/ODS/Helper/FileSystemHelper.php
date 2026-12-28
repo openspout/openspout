@@ -30,11 +30,11 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
     public const string STYLES_XML_FILE_NAME = 'styles.xml';
     public const string SETTINGS_XML_FILE_NAME = 'settings.xml';
 
-    private string $baseFolderRealPath;
+    private readonly string $baseFolderRealPath;
 
     /** @var string document creator */
-    private string $creator;
-    private CommonFileSystemHelper $baseFileSystemHelper;
+    private readonly string $creator;
+    private readonly CommonFileSystemHelper $baseFileSystemHelper;
 
     /** @var string Path to the root folder inside the temp folder where the files to create the ODS will be stored */
     private string $rootFolder;
