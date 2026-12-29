@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace OpenSpout\Reader\XLSX\Manager;
 
 use OpenSpout\Common\Exception\IOException;
+use OpenSpout\Common\Helper\Escaper\XLSX;
 use OpenSpout\Reader\Exception\XMLProcessingException;
+use OpenSpout\Reader\Wrapper\XMLReader;
+use OpenSpout\Reader\XLSX\Manager\SharedStringsCaching\CachingStrategyFactory;
+use OpenSpout\Reader\XLSX\Manager\SharedStringsCaching\MemoryLimit;
 use OpenSpout\Reader\XLSX\Options;
 use OpenSpout\Reader\XLSX\Reader;
 use OpenSpout\Reader\XLSX\RowIterator;
@@ -14,6 +18,8 @@ use OpenSpout\Reader\XLSX\SheetMergeCellsReader;
 use OpenSpout\TestUsingResource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ReflectionHelper;
+use ReflectionProperty;
 use ZipArchive;
 
 /**
@@ -52,6 +58,28 @@ final class SheetManagerTest extends TestCase
 
         self::assertCount(200, $sheets);
         self::assertLessThan(16 * 1024 * 1024, memory_get_peak_usage() - $initialMemory);
+    }
+
+    public function testShouldShareTheFileBetweenAbsoluteAndRelativePaths(): void
+    {
+        $sheets = $this->readSheets($this->createSpreadsheet(
+            self::SHEET.'<sheet name="b" r:id="r2"/>',
+            self::RELATIONSHIP.'<Relationship Id="r2" Target="/xl/worksheets/sheet1.xml"/>',
+            ['worksheets/sheet1.xml' => $this->createWorksheet(1)]
+        ));
+
+        self::assertCount(1, $sheets[0]->getColumnWidths());
+        self::assertSame($sheets[0]->getColumnWidths(), $sheets[1]->getColumnWidths());
+    }
+
+    public function testShouldCloseTheFileAfterReadingTheColumnWidths(): void
+    {
+        [$sheet] = $this->readSheets($this->createSpreadsheet(self::SHEET));
+        $sheet->getColumnWidths();
+
+        $xmlReader = ReflectionHelper::getValueOnObject(ReflectionHelper::getValueOnObject($sheet, 'headerReader'), 'xmlReader');
+        self::assertInstanceOf(XMLReader::class, $xmlReader);
+        self::assertSame(XMLReader::NONE, $xmlReader->nodeType);
     }
 
     public function testShouldNotReadTheColumnWidthsBeforeTheyAreNeeded(): void
@@ -200,35 +228,32 @@ final class SheetManagerTest extends TestCase
         ];
     }
 
-    public function testShouldRefuseTooManyMergedCellsInAllTheSheets(): void
+    public function testShouldAcceptTheMaxNumberOfMergedCells(): void
     {
-        $half = intdiv(SheetMergeCellsReader::MAX_MERGE_CELLS, 2);
-        $worksheet = $this->createWorksheet(0, $half);
-        $sheets = self::SHEET.'<sheet name="b" r:id="r2"/>';
-        $relationships = self::RELATIONSHIP.'<Relationship Id="r2" Target="worksheets/sheet2.xml"/><Relationship Id="r3" Target="worksheets/sheet3.xml"/>';
-        $worksheets = [
-            'worksheets/sheet1.xml' => $worksheet,
-            'worksheets/sheet2.xml' => $worksheet,
-            'worksheets/sheet3.xml' => $this->createWorksheet(0, 1),
+        $sheets = $this->readSheetsWithMergeCells([2, 1], SheetMergeCellsReader::MAX_MERGE_CELLS - 3);
+
+        self::assertCount(2, $sheets[0]->getMergeCells());
+        self::assertCount(1, $sheets[1]->getMergeCells());
+    }
+
+    /**
+     * @param list<int> $numMergeCells
+     */
+    #[DataProvider('provideShouldRefuseTooManyMergedCellsCases')]
+    public function testShouldRefuseTooManyMergedCells(array $numMergeCells): void
+    {
+        $this->expectException(XMLProcessingException::class);
+        $this->expectExceptionMessage('The file has too many merged cells: the limit is 500000.');
+        $this->readSheetsWithMergeCells($numMergeCells, SheetMergeCellsReader::MAX_MERGE_CELLS - 3);
+    }
+
+    public static function provideShouldRefuseTooManyMergedCellsCases(): iterable
+    {
+        return [
+            'In a sheet' => [[4]],
+            'In the last merged cell of the second sheet' => [[2, 2]],
+            'In the third sheet' => [[2, 1, 1]],
         ];
-        $options = new Options(SHOULD_LOAD_MERGE_CELLS: true);
-
-        $acceptedSheets = $this->readSheets($this->createSpreadsheet($sheets, $relationships, $worksheets), $options);
-        self::assertCount($half, $acceptedSheets[1]->getMergeCells());
-        unset($acceptedSheets);
-
-        $this->assertRefused(
-            $this->createSpreadsheet($sheets.'<sheet name="c" r:id="r3"/>', $relationships, $worksheets),
-            'The file has too many merged cells: the limit is 500000.',
-            $options
-        );
-
-        $worksheets['worksheets/sheet2.xml'] = $this->createWorksheet(0, $half + 1);
-        $this->assertRefused(
-            $this->createSpreadsheet($sheets, $relationships, $worksheets),
-            'The file has too many merged cells: the limit is 500000.',
-            $options
-        );
     }
 
     public function testShouldLimitTheLengthOfTheReferencesOfMergedCells(): void
@@ -244,6 +269,36 @@ final class SheetManagerTest extends TestCase
             'The reference of merged cells is too long: the limit is 64 bytes.',
             $options
         );
+    }
+
+    /**
+     * @param list<int> $numMergeCells            Number of merged cells of each sheet
+     * @param int       $numMergeCellsAlreadyRead Avoids creating as many merged cells as the limit, which is slow
+     *
+     * @return Sheet[]
+     */
+    private function readSheetsWithMergeCells(array $numMergeCells, int $numMergeCellsAlreadyRead): array
+    {
+        $sheets = '';
+        $relationships = '';
+        $worksheets = [];
+        foreach ($numMergeCells as $index => $num) {
+            $sheets .= "<sheet name=\"a\" r:id=\"r{$index}\"/>";
+            $relationships .= "<Relationship Id=\"r{$index}\" Target=\"worksheets/sheet{$index}.xml\"/>";
+            $worksheets["worksheets/sheet{$index}.xml"] = $this->createWorksheet(0, $num);
+        }
+        $resourcePath = $this->createSpreadsheet($sheets, $relationships, $worksheets);
+
+        $options = new Options(SHOULD_LOAD_MERGE_CELLS: true);
+        $sheetManager = new SheetManager(
+            $resourcePath,
+            $options,
+            new SharedStringsManager($resourcePath, $options, new WorkbookRelationshipsManager($resourcePath), new CachingStrategyFactory(new MemoryLimit('1'))),
+            new XLSX()
+        );
+        (new ReflectionProperty($sheetManager, 'numMergeCells'))->setValue($sheetManager, $numMergeCellsAlreadyRead);
+
+        return $sheetManager->getSheets();
     }
 
     private function assertRefused(string $resourcePath, string $expectedMessage, ?Options $options = null): void
