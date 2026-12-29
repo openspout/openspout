@@ -242,11 +242,11 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
         /** @var Worksheet $worksheet */
         foreach ($worksheets as $worksheet) {
             $sheet = $worksheet->getExternalSheet();
+            $quotedSheetName = $this->escaper->escape(CellHelper::quoteSheetName($sheet->getName()));
             if (null !== $autofilter = $sheet->getAutoFilter()) {
-                $worksheetName = $sheet->getName();
                 $name = \sprintf(
-                    '\'%s\'!$%s$%s:$%s$%s',
-                    $this->escaper->escape($worksheetName),
+                    '%s!$%s$%s:$%s$%s',
+                    $quotedSheetName,
                     CellHelper::getColumnLettersFromColumnIndex($autofilter->fromColumnIndex),
                     $autofilter->fromRow,
                     CellHelper::getColumnLettersFromColumnIndex($autofilter->toColumnIndex),
@@ -255,7 +255,7 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
                 $definedNames .= '<definedName function="false" hidden="true" localSheetId="'.$sheet->getIndex().'" name="_xlnm._FilterDatabase" vbProcedure="false">'.$name.'</definedName>';
             }
             if (null !== $printTitleRows = $sheet->getPrintTitleRows()) {
-                $definedNames .= '<definedName name="_xlnm.Print_Titles" localSheetId="'.$sheet->getIndex().'">'.$this->escaper->escape($sheet->getName()).'!'.$printTitleRows.'</definedName>';
+                $definedNames .= '<definedName name="_xlnm.Print_Titles" localSheetId="'.$sheet->getIndex().'">'.$quotedSheetName.'!'.$printTitleRows.'</definedName>';
             }
         }
         if ('' !== $definedNames) {
