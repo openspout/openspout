@@ -6,12 +6,11 @@ namespace OpenSpout\Reader\ODS\Helper;
 
 use DateInterval;
 use DateTimeImmutable;
-use DOMElement;
-use DOMNode;
-use DOMText;
 use Exception;
 use OpenSpout\Common\Helper\Escaper\ODS;
 use OpenSpout\Reader\Exception\InvalidValueException;
+use OpenSpout\Reader\Exception\XMLProcessingException;
+use OpenSpout\Reader\Wrapper\XMLReader;
 
 /**
  * @internal
@@ -52,6 +51,11 @@ final readonly class CellValueFormatter
     public const XML_ATTRIBUTE_C = 'text:c';
 
     /**
+     * Maximum length of the text of a cell, in bytes. It is way more than the 32,767 characters that Excel allows.
+     */
+    public const MAX_BYTES_PER_CELL = 1024 * 1024;
+
+    /**
      * List of XML nodes representing whitespaces and their corresponding value.
      */
     private const WHITESPACE_XML_NODES = [
@@ -77,7 +81,11 @@ final readonly class CellValueFormatter
     }
 
     /**
-     * Returns the (unescaped) correctly marshalled, cell value associated to the given XML node.
+     * Returns the (unescaped) correctly marshalled, value of the cell which the given XML reader is positioned on.
+     * Once done, the XML reader is positioned anywhere from the cell to its end, depending on what had to be read.
+     *
+     * The nodes are read one by one, instead of expanding the cell to a DOM element: a cell can hold any number of them,
+     * and the memory taken by the DOM is not subject to PHP's "memory_limit".
      *
      * @see http://docs.oasis-open.org/office/v1.2/os/OpenDocument-v1.2-os-part1.html#refTable13
      *
@@ -85,20 +93,21 @@ final readonly class CellValueFormatter
      *
      * @return bool|DateInterval|DateTimeImmutable|float|int|string The value associated with the cell, empty string if cell's type is void/undefined
      *
-     * @throws InvalidValueException If the node value is not valid
+     * @throws InvalidValueException  If the node value is not valid
+     * @throws XMLProcessingException If the cell is malformed or its text is too long
      */
-    public function extractAndFormatNodeValue(DOMElement $node, int &$numRepeatedSpacesLeft): bool|DateInterval|DateTimeImmutable|float|int|string
+    public function extractAndFormatNodeValue(XMLReader $xmlReader, int &$numRepeatedSpacesLeft): bool|DateInterval|DateTimeImmutable|float|int|string
     {
-        $cellType = $node->getAttribute(self::XML_ATTRIBUTE_TYPE);
+        $cellType = $xmlReader->getAttribute(self::XML_ATTRIBUTE_TYPE);
 
         return match ($cellType) {
-            self::CELL_TYPE_STRING => $this->formatStringCellValue($node, $numRepeatedSpacesLeft),
-            self::CELL_TYPE_FLOAT => $this->formatFloatCellValue($node),
-            self::CELL_TYPE_BOOLEAN => $this->formatBooleanCellValue($node),
-            self::CELL_TYPE_DATE => $this->formatDateCellValue($node),
-            self::CELL_TYPE_TIME => $this->formatTimeCellValue($node),
-            self::CELL_TYPE_CURRENCY => $this->formatCurrencyCellValue($node),
-            self::CELL_TYPE_PERCENTAGE => $this->formatPercentageCellValue($node),
+            self::CELL_TYPE_STRING => $this->formatStringCellValue($xmlReader, $numRepeatedSpacesLeft),
+            self::CELL_TYPE_FLOAT => $this->formatFloatCellValue($xmlReader),
+            self::CELL_TYPE_BOOLEAN => $this->formatBooleanCellValue($xmlReader),
+            self::CELL_TYPE_DATE => $this->formatDateCellValue($xmlReader),
+            self::CELL_TYPE_TIME => $this->formatTimeCellValue($xmlReader),
+            self::CELL_TYPE_CURRENCY => $this->formatCurrencyCellValue($xmlReader),
+            self::CELL_TYPE_PERCENTAGE => $this->formatPercentageCellValue($xmlReader),
             default => '',
         };
     }
@@ -110,18 +119,68 @@ final readonly class CellValueFormatter
      *
      * @return string The value associated with the cell
      */
-    private function formatStringCellValue(DOMElement $node, int &$numRepeatedSpacesLeft): string
+    private function formatStringCellValue(XMLReader $xmlReader, int &$numRepeatedSpacesLeft): string
     {
-        $pNodeValues = [];
-        $pNodes = $node->getElementsByTagName(self::XML_NODE_P);
-
-        foreach ($pNodes as $pNode) {
-            $pNodeValues[] = $this->extractTextValueFromNode($pNode, $numRepeatedSpacesLeft);
+        if ($xmlReader->isEmptyElement) {
+            return '';
         }
 
-        $escapedCellValue = implode("\n", $pNodeValues);
+        $cellDepth = $xmlReader->depth;
+        $paragraphs = [];
+        $numBytes = 0;
 
-        return $this->escaper->unescape($escapedCellValue);
+        /** @var array<int, null|int> $paragraphIndexes Paragraph that the text of the current node's ancestors belongs to, by depth (NULL if ignored) */
+        $paragraphIndexes = [$cellDepth => null];
+
+        while ($xmlReader->read()) {
+            $depth = $xmlReader->depth;
+            if ($depth <= $cellDepth) {
+                return $this->escaper->unescape(implode("\n", $paragraphs));
+            }
+
+            $paragraphIndex = $paragraphIndexes[$depth - 1];
+            $text = '';
+
+            switch ($xmlReader->nodeType) {
+                case XMLReader::TEXT:
+                case XMLReader::CDATA:
+                case XMLReader::SIGNIFICANT_WHITESPACE:
+                    // NOTE: the value has all its XML entities decoded
+                    $text = $xmlReader->value;
+
+                    break;
+
+                case XMLReader::ELEMENT:
+                    $nodeName = $xmlReader->name;
+                    if (self::XML_NODE_P === $xmlReader->localName) {
+                        // A paragraph can be inside another one, for example in a drawing: it is added after it
+                        $paragraphIndexes[$depth] = \count($paragraphs);
+                        $paragraphs[] = '';
+                        ++$numBytes;
+                    } elseif (self::XML_NODE_TEXT_A === $nodeName || self::XML_NODE_TEXT_SPAN === $nodeName) {
+                        $paragraphIndexes[$depth] = $paragraphIndex;
+                    } else {
+                        $paragraphIndexes[$depth] = null;
+                        if (null !== $paragraphIndex && $this->isWhitespaceNode($nodeName)) {
+                            $text = $this->transformWhitespaceNode($xmlReader, $numRepeatedSpacesLeft);
+                        }
+                    }
+
+                    break;
+            }
+
+            if (null !== $paragraphIndex) {
+                $paragraphs[$paragraphIndex] .= $text;
+                $numBytes += \strlen($text);
+            }
+
+            // The first paragraph has no line feed before it
+            if ($numBytes - 1 > self::MAX_BYTES_PER_CELL) {
+                throw new XMLProcessingException('The text of a cell is too long');
+            }
+        }
+
+        throw new XMLProcessingException('Unexpected end of the XML document');
     }
 
     /**
@@ -129,9 +188,9 @@ final readonly class CellValueFormatter
      *
      * @return float|int The value associated with the cell
      */
-    private function formatFloatCellValue(DOMElement $node): float|int
+    private function formatFloatCellValue(XMLReader $xmlReader): float|int
     {
-        $nodeValue = $node->getAttribute(self::XML_ATTRIBUTE_VALUE);
+        $nodeValue = $xmlReader->getAttribute(self::XML_ATTRIBUTE_VALUE);
 
         $nodeIntValue = (int) $nodeValue;
         $nodeFloatValue = (float) $nodeValue;
@@ -144,9 +203,9 @@ final readonly class CellValueFormatter
      *
      * @return bool The value associated with the cell
      */
-    private function formatBooleanCellValue(DOMElement $node): bool
+    private function formatBooleanCellValue(XMLReader $xmlReader): bool
     {
-        return (bool) $node->getAttribute(self::XML_ATTRIBUTE_BOOLEAN_VALUE);
+        return (bool) $xmlReader->getAttribute(self::XML_ATTRIBUTE_BOOLEAN_VALUE);
     }
 
     /**
@@ -154,7 +213,7 @@ final readonly class CellValueFormatter
      *
      * @throws InvalidValueException If the value is not a valid date
      */
-    private function formatDateCellValue(DOMElement $node): DateTimeImmutable|string
+    private function formatDateCellValue(XMLReader $xmlReader): DateTimeImmutable|string
     {
         // The XML node looks like this:
         // <table:table-cell calcext:value-type="date" office:date-value="2016-05-19T16:39:00" office:value-type="date">
@@ -163,11 +222,10 @@ final readonly class CellValueFormatter
 
         if ($this->shouldFormatDates) {
             // The date is already formatted in the "p" tag
-            $nodeWithValueAlreadyFormatted = $node->getElementsByTagName(self::XML_NODE_P)->item(0);
-            $cellValue = $nodeWithValueAlreadyFormatted->nodeValue;
+            $cellValue = $this->getFormattedText($xmlReader, self::XML_ATTRIBUTE_DATE_VALUE);
         } else {
             // otherwise, get it from the "date-value" attribute
-            $nodeValue = $node->getAttribute(self::XML_ATTRIBUTE_DATE_VALUE);
+            $nodeValue = (string) $xmlReader->getAttribute(self::XML_ATTRIBUTE_DATE_VALUE);
 
             try {
                 $cellValue = new DateTimeImmutable($nodeValue);
@@ -186,7 +244,7 @@ final readonly class CellValueFormatter
      *
      * @throws InvalidValueException If the value is not a valid time
      */
-    private function formatTimeCellValue(DOMElement $node): DateInterval|string
+    private function formatTimeCellValue(XMLReader $xmlReader): DateInterval|string
     {
         // The XML node looks like this:
         // <table:table-cell calcext:value-type="time" office:time-value="PT13H24M00S" office:value-type="time">
@@ -195,11 +253,10 @@ final readonly class CellValueFormatter
 
         if ($this->shouldFormatDates) {
             // The date is already formatted in the "p" tag
-            $nodeWithValueAlreadyFormatted = $node->getElementsByTagName(self::XML_NODE_P)->item(0);
-            $cellValue = $nodeWithValueAlreadyFormatted->nodeValue;
+            $cellValue = $this->getFormattedText($xmlReader, self::XML_ATTRIBUTE_TIME_VALUE);
         } else {
             // otherwise, get it from the "time-value" attribute
-            $nodeValue = $node->getAttribute(self::XML_ATTRIBUTE_TIME_VALUE);
+            $nodeValue = (string) $xmlReader->getAttribute(self::XML_ATTRIBUTE_TIME_VALUE);
 
             try {
                 $cellValue = new DateInterval($nodeValue);
@@ -216,10 +273,10 @@ final readonly class CellValueFormatter
      *
      * @return string The value associated with the cell (e.g. "100 USD" or "9.99 EUR")
      */
-    private function formatCurrencyCellValue(DOMElement $node): string
+    private function formatCurrencyCellValue(XMLReader $xmlReader): string
     {
-        $value = $node->getAttribute(self::XML_ATTRIBUTE_VALUE);
-        $currency = $node->getAttribute(self::XML_ATTRIBUTE_CURRENCY);
+        $value = $xmlReader->getAttribute(self::XML_ATTRIBUTE_VALUE);
+        $currency = $xmlReader->getAttribute(self::XML_ATTRIBUTE_CURRENCY);
 
         return "{$value} {$currency}";
     }
@@ -229,30 +286,28 @@ final readonly class CellValueFormatter
      *
      * @return float|int The value associated with the cell
      */
-    private function formatPercentageCellValue(DOMElement $node): float|int
+    private function formatPercentageCellValue(XMLReader $xmlReader): float|int
     {
         // percentages are formatted like floats
-        return $this->formatFloatCellValue($node);
+        return $this->formatFloatCellValue($xmlReader);
     }
 
     /**
-     * @param int $numRepeatedSpacesLeft Number of repeated spaces the row can still expand to, updated accordingly
+     * Returns the text of the first paragraph of the cell, or the given attribute if there is none.
      */
-    private function extractTextValueFromNode(DOMNode $pNode, int &$numRepeatedSpacesLeft): string
+    private function getFormattedText(XMLReader $xmlReader, string $valueAttribute): string
     {
-        $textValue = '';
+        $value = (string) $xmlReader->getAttribute($valueAttribute);
+        $cellDepth = $xmlReader->depth;
+        $hasNodes = !$xmlReader->isEmptyElement;
 
-        foreach ($pNode->childNodes as $childNode) {
-            if ($childNode instanceof DOMText) {
-                $textValue .= $childNode->nodeValue;
-            } elseif ($this->isWhitespaceNode($childNode->nodeName) && $childNode instanceof DOMElement) {
-                $textValue .= $this->transformWhitespaceNode($childNode, $numRepeatedSpacesLeft);
-            } elseif (self::XML_NODE_TEXT_A === $childNode->nodeName || self::XML_NODE_TEXT_SPAN === $childNode->nodeName) {
-                $textValue .= $this->extractTextValueFromNode($childNode, $numRepeatedSpacesLeft);
+        while ($hasNodes && $xmlReader->readNextDescendantElement($cellDepth)) {
+            if (self::XML_NODE_P === $xmlReader->localName) {
+                return $xmlReader->readText(self::MAX_BYTES_PER_CELL);
             }
         }
 
-        return $textValue;
+        return $value;
     }
 
     /**
@@ -276,18 +331,18 @@ final readonly class CellValueFormatter
      *
      * @see https://docs.oasis-open.org/office/v1.2/os/OpenDocument-v1.2-os-part1.html#__RefHeading__1415200_253892949
      *
-     * @param DOMElement $node                  The XML node representing a whitespace
-     * @param int        $numRepeatedSpacesLeft Number of repeated spaces the row can still expand to, updated accordingly
+     * @param XMLReader $xmlReader             XMLReader object, positioned on a node representing a whitespace
+     * @param int       $numRepeatedSpacesLeft Number of repeated spaces the row can still expand to, updated accordingly
      *
      * @return string The corresponding whitespace value
      */
-    private function transformWhitespaceNode(DOMElement $node, int &$numRepeatedSpacesLeft): string
+    private function transformWhitespaceNode(XMLReader $xmlReader, int &$numRepeatedSpacesLeft): string
     {
-        $whitespace = self::WHITESPACE_XML_NODES[$node->nodeName];
-        $countAttribute = $node->getAttribute(self::XML_ATTRIBUTE_C);
+        $whitespace = self::WHITESPACE_XML_NODES[$xmlReader->name];
+        $countAttribute = (string) $xmlReader->getAttribute(self::XML_ATTRIBUTE_C);
 
         // The count is only defined for "<text:s>"
-        if (self::XML_NODE_TEXT_S !== $node->nodeName || '' === $countAttribute) {
+        if (self::XML_NODE_TEXT_S !== $xmlReader->name || '' === $countAttribute) {
             return $whitespace;
         }
 

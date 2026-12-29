@@ -22,6 +22,11 @@ final class SettingsHelper
     public const XML_ATTRIBUTE_VALUE_ACTIVE_TABLE = 'ActiveTable';
 
     /**
+     * Maximum length of the name of the active sheet, in bytes: a longer one is ignored.
+     */
+    public const MAX_BYTES_PER_SHEET_NAME = 65536;
+
+    /**
      * @param string $filePath Path of the file to be read
      *
      * @return null|string Name of the sheet that was defined as active or NULL if none found
@@ -38,12 +43,12 @@ final class SettingsHelper
         try {
             while ($xmlReader->readUntilNodeFound(self::XML_NODE_CONFIG_ITEM)) {
                 if (self::XML_ATTRIBUTE_VALUE_ACTIVE_TABLE === $xmlReader->getAttribute(self::XML_ATTRIBUTE_CONFIG_NAME)) {
-                    $activeSheetName = $xmlReader->readString();
+                    $activeSheetName = $xmlReader->readText(self::MAX_BYTES_PER_SHEET_NAME);
 
                     break;
                 }
             }
-        } catch (XMLProcessingException) {  // @codeCoverageIgnore
+        } catch (XMLProcessingException) {
             // do nothing
         }
 

@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OpenSpout\Reader\XLSX;
 
-use DOMElement;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Exception\InvalidArgumentException;
@@ -12,15 +11,24 @@ use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Reader\Common\Manager\RowManager;
 use OpenSpout\Reader\Common\XMLProcessor;
 use OpenSpout\Reader\Exception\SharedStringNotFoundException;
+use OpenSpout\Reader\Exception\XMLProcessingException;
 use OpenSpout\Reader\RowIteratorInterface;
 use OpenSpout\Reader\Wrapper\XMLReader;
 use OpenSpout\Reader\XLSX\Helper\CellHelper;
 use OpenSpout\Reader\XLSX\Helper\CellValueFormatter;
+use OpenSpout\Reader\XLSX\Manager\SharedStringsManager;
 
 final class RowIterator implements RowIteratorInterface
 {
     public const MAX_COLUMNS_EXCEL = 16384;
     public const MAX_ROWS_EXCEL = 1048576;
+
+    /**
+     * Maximum length of the texts of a cell (value, formula and inline string), in bytes.
+     *
+     * @see SharedStringsManager::MAX_BYTES_PER_SHARED_STRING
+     */
+    public const MAX_BYTES_PER_CELL = SharedStringsManager::MAX_BYTES_PER_SHARED_STRING;
 
     /**
      * Definition of XML nodes names used to parse data.
@@ -329,15 +337,64 @@ final class RowIterator implements RowIteratorInterface
     {
         $currentColumnIndex = $this->getColumnIndex($xmlReader);
 
-        // NOTE: expand() will automatically decode all XML entities of the child nodes
-        $node = $xmlReader->expand();
-        \assert($node instanceof DOMElement);
-        $cell = $this->cellValueFormatter->extractAndFormatNodeValue($node);
+        // A self-closing cell has no value
+        if ($xmlReader->isEmptyElement) {
+            $cell = Cell::fromValue('');
+        } else {
+            $cell = $this->readCell($xmlReader);
+        }
 
         $this->currentlyProcessedRow->setCellAtIndex($cell, $currentColumnIndex);
         $this->lastColumnIndexProcessed = $currentColumnIndex;
 
         return XMLProcessor::PROCESSING_CONTINUE;
+    }
+
+    /**
+     * Reads the cell which the given XML reader is positioned on.
+     * Once done, the XML reader is positioned on the end of that cell.
+     *
+     * The nodes are read one by one, instead of expanding the cell to a DOM element: a cell can hold any number of them,
+     * and the memory taken by the DOM is not subject to PHP's "memory_limit".
+     *
+     * @param XMLReader $xmlReader XMLReader object, positioned on a "<c>" starting node that is not self-closing
+     *
+     * @throws XMLProcessingException If the cell is malformed or its text is too long
+     */
+    private function readCell(XMLReader $xmlReader): Cell
+    {
+        $cellDepth = $xmlReader->depth;
+        $cellType = (string) $xmlReader->getAttribute(CellValueFormatter::XML_ATTRIBUTE_TYPE);
+        $cellStyleId = (int) $xmlReader->getAttribute(CellValueFormatter::XML_ATTRIBUTE_STYLE_ID);
+        $isInlineString = CellValueFormatter::CELL_TYPE_INLINE_STRING === $cellType;
+
+        $value = null;
+        $formula = null;
+        $inlineStrings = [];
+        $numBytesLeft = self::MAX_BYTES_PER_CELL;
+
+        while ($xmlReader->readNextDescendantElement($cellDepth)) {
+            $tagName = $xmlReader->getCurrentNodeName();
+
+            // Only the first value and the first formula count
+            if (CellValueFormatter::XML_NODE_VALUE === $tagName && null === $value) {
+                $value = $text = $xmlReader->readText($numBytesLeft);
+            } elseif (CellValueFormatter::XML_NODE_FORMULA === $tagName && null === $formula) {
+                $formula = $text = $xmlReader->readText($numBytesLeft);
+            } elseif ($isInlineString && CellValueFormatter::XML_NODE_INLINE_STRING_VALUE === $tagName) {
+                $text = $xmlReader->readText($numBytesLeft);
+                // There can be any number of empty texts
+                if ('' !== $text) {
+                    $inlineStrings[] = $text;
+                }
+            } else {
+                continue;
+            }
+
+            $numBytesLeft -= \strlen($text);
+        }
+
+        return $this->cellValueFormatter->formatCell($cellType, $cellStyleId, $value, $formula, $inlineStrings);
     }
 
     /**

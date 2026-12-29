@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OpenSpout\Reader\ODS;
 
-use DOMElement;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Exception\IOException;
@@ -12,6 +11,7 @@ use OpenSpout\Reader\Common\XMLProcessor;
 use OpenSpout\Reader\Exception\InvalidValueException;
 use OpenSpout\Reader\Exception\IteratorNotRewindableException;
 use OpenSpout\Reader\Exception\SharedStringNotFoundException;
+use OpenSpout\Reader\Exception\XMLProcessingException;
 use OpenSpout\Reader\ODS\Helper\CellValueFormatter;
 use OpenSpout\Reader\RowIteratorInterface;
 use OpenSpout\Reader\Wrapper\XMLReader;
@@ -233,16 +233,7 @@ final class RowIterator implements RowIteratorInterface
     {
         $currentNumColumnsRepeated = $this->getNumColumnsRepeatedForCurrentNode($xmlReader);
 
-        // NOTE: expand() will automatically decode all XML entities of the child nodes
-        // NOTE: libxml2 >= 2.15 refuses to expand nodes whose entities exceed the amplification limit
-        $node = @$xmlReader->expand();
-        if (!$node instanceof DOMElement) {
-            $libxmlError = libxml_get_last_error();
-            $reason = false !== $libxmlError ? trim($libxmlError->message) : 'unable to expand cell node';
-
-            throw new IOException("The content.xml file is invalid and cannot be read. [{$reason}]");
-        }
-        $currentCell = $this->getCell($node);
+        $currentCell = $this->getCell($xmlReader);
 
         // process cell N only after having read cell N+1 (see below why)
         if ($this->hasAlreadyReadOneCellInCurrentRow) {
@@ -349,17 +340,33 @@ final class RowIterator implements RowIteratorInterface
     }
 
     /**
-     * Returns the cell with (unescaped) correctly marshalled, cell value associated to the given XML node.
+     * Returns the cell with (unescaped) correctly marshalled, cell value of the cell which the given XML reader is positioned on.
+     * Once done, the XML reader is positioned on the end of that cell.
      *
      * @return Cell The cell set with the associated with the cell
+     *
+     * @throws IOException If the cell is malformed or its text is too long
      */
-    private function getCell(DOMElement $node): Cell
+    private function getCell(XMLReader $xmlReader): Cell
     {
+        $cellDepth = $xmlReader->depth;
+        $isSelfClosing = $xmlReader->isEmptyElement;
+
         try {
-            $cellValue = $this->cellValueFormatter->extractAndFormatNodeValue($node, $this->numRepeatedSpacesLeft);
-            $cell = Cell::fromValue($cellValue);
-        } catch (InvalidValueException $exception) {
-            $cell = new Cell\ErrorCell($exception->getInvalidValue(), null);
+            try {
+                $cellValue = $this->cellValueFormatter->extractAndFormatNodeValue($xmlReader, $this->numRepeatedSpacesLeft);
+                $cell = Cell::fromValue($cellValue);
+            } catch (InvalidValueException $exception) {
+                $cell = new Cell\ErrorCell($exception->getInvalidValue(), null);
+            }
+
+            // Skip what is left of the cell
+            $isInCell = !$isSelfClosing && ($xmlReader->depth > $cellDepth || XMLReader::END_ELEMENT !== $xmlReader->nodeType);
+            while ($isInCell) {
+                $isInCell = $xmlReader->readNextDescendantElement($cellDepth);
+            }
+        } catch (XMLProcessingException $exception) {
+            throw new IOException("The content.xml file is invalid and cannot be read. [{$exception->getMessage()}]", previous: $exception);
         }
 
         return $cell;

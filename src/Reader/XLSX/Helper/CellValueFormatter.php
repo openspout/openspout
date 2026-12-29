@@ -89,19 +89,44 @@ final readonly class CellValueFormatter
      */
     public function extractAndFormatNodeValue(DOMElement $node): Cell
     {
-        // Default cell type is "n"
         $cellType = $node->getAttribute(self::XML_ATTRIBUTE_TYPE);
+
+        return $this->formatCell(
+            $cellType,
+            (int) $node->getAttribute(self::XML_ATTRIBUTE_STYLE_ID),
+            $this->getFirstNodeValue($node, self::XML_NODE_VALUE),
+            $this->getFirstNodeValue($node, self::XML_NODE_FORMULA),
+            self::CELL_TYPE_INLINE_STRING === $cellType ? $this->getInlineStrings($node) : [],
+        );
+    }
+
+    /**
+     * Returns the (unescaped) correctly marshalled, cell value associated to the given contents of a cell.
+     *
+     * @param string       $cellType      Type of the cell, empty if it has none
+     * @param int          $cellStyleId   0 being the default style
+     * @param null|string  $value         Text of the "v" node, NULL if there is none
+     * @param null|string  $formula       Text of the "f" node, NULL if there is none
+     * @param list<string> $inlineStrings Texts of the "t" nodes that make the inline string
+     *
+     * @internal
+     */
+    public function formatCell(string $cellType, int $cellStyleId, ?string $value, ?string $formula, array $inlineStrings): Cell
+    {
+        // Default cell type is "n"
         if ('' === $cellType) {
             $cellType = self::CELL_TYPE_NUMERIC;
         }
-        $vNodeValue = $this->getVNodeValue($node);
 
-        $fNodeValue = $node->getElementsByTagName(self::XML_NODE_FORMULA)->item(0)?->nodeValue;
-        if (null !== $fNodeValue) {
-            $computedValue = $this->formatRawValueForCellType($cellType, $node, $vNodeValue);
+        // for cell types having a "v" tag containing the value.
+        // if not, the value is an empty string.
+        $vNodeValue = (string) $value;
+
+        if (null !== $formula) {
+            $computedValue = $this->formatRawValueForCellType($cellType, $cellStyleId, $vNodeValue, $inlineStrings);
 
             return new Cell\FormulaCell(
-                '='.$fNodeValue,
+                '='.$formula,
                 null,
                 $computedValue instanceof Cell\ErrorCell ? null : $computedValue
             );
@@ -111,7 +136,7 @@ final readonly class CellValueFormatter
             return Cell::fromValue($vNodeValue);
         }
 
-        $rawValue = $this->formatRawValueForCellType($cellType, $node, $vNodeValue);
+        $rawValue = $this->formatRawValueForCellType($cellType, $cellStyleId, $vNodeValue, $inlineStrings);
 
         if ($rawValue instanceof Cell) {
             return $rawValue;
@@ -120,39 +145,41 @@ final readonly class CellValueFormatter
         return Cell::fromValue($rawValue);
     }
 
-    /**
-     * Returns the cell's string value from a node's nested value node.
-     *
-     * @return string The value associated with the cell
-     */
-    private function getVNodeValue(DOMElement $node): string
+    private function getFirstNodeValue(DOMElement $node, string $tagName): ?string
     {
-        // for cell types having a "v" tag containing the value.
-        // if not, the returned value should be empty string.
-        $vNode = $node->getElementsByTagName(self::XML_NODE_VALUE)->item(0);
+        $firstNode = $node->getElementsByTagName($tagName)->item(0);
 
-        return (string) $vNode?->nodeValue;
+        return null === $firstNode ? null : (string) $firstNode->nodeValue;
+    }
+
+    /**
+     * @return list<string> Texts of the "t" nodes that make the inline string
+     */
+    private function getInlineStrings(DOMElement $node): array
+    {
+        $inlineStrings = [];
+        $tNodes = $node->getElementsByTagName(self::XML_NODE_INLINE_STRING_VALUE);
+        for ($i = 0; $i < $tNodes->count(); ++$i) {
+            $nodeValue = $tNodes->item($i)->nodeValue;
+            \assert(null !== $nodeValue);
+            $inlineStrings[] = $nodeValue;
+        }
+
+        return $inlineStrings;
     }
 
     /**
      * Returns the cell String value where string is inline.
      *
+     * @param list<string> $inlineStrings
+     *
      * @return string The value associated with the cell
      */
-    private function formatInlineStringCellValue(DOMElement $node): string
+    private function formatInlineStringCellValue(array $inlineStrings): string
     {
         // inline strings are formatted this way (they can contain any number of <t> nodes):
         // <c r="A1" t="inlineStr"><is><t>[INLINE_STRING]</t><t>[INLINE_STRING_2]</t></is></c>
-        $tNodes = $node->getElementsByTagName(self::XML_NODE_INLINE_STRING_VALUE);
-
-        $cellValue = '';
-        for ($i = 0; $i < $tNodes->count(); ++$i) {
-            $nodeValue = $tNodes->item($i)->nodeValue;
-            \assert(null !== $nodeValue);
-            $cellValue .= $this->escaper->unescape($nodeValue);
-        }
-
-        return $cellValue;
+        return implode('', array_map($this->escaper->unescape(...), $inlineStrings));
     }
 
     /**
@@ -327,20 +354,21 @@ final readonly class CellValueFormatter
         return $cellValue;
     }
 
+    /**
+     * @param list<string> $inlineStrings
+     */
     private function formatRawValueForCellType(
         string $cellType,
-        DOMElement $node,
-        string $vNodeValue
+        int $cellStyleId,
+        string $vNodeValue,
+        array $inlineStrings
     ): bool|Cell\ErrorCell|DateInterval|DateTimeImmutable|float|int|string {
         return match ($cellType) {
-            self::CELL_TYPE_INLINE_STRING => $this->formatInlineStringCellValue($node),
+            self::CELL_TYPE_INLINE_STRING => $this->formatInlineStringCellValue($inlineStrings),
             self::CELL_TYPE_SHARED_STRING => $this->formatSharedStringCellValue($vNodeValue),
             self::CELL_TYPE_STR => $this->formatStrCellValue($vNodeValue),
             self::CELL_TYPE_BOOLEAN => $this->formatBooleanCellValue($vNodeValue),
-            self::CELL_TYPE_NUMERIC => $this->formatNumericCellValue(
-                $vNodeValue,
-                (int) $node->getAttribute(self::XML_ATTRIBUTE_STYLE_ID)
-            ),
+            self::CELL_TYPE_NUMERIC => $this->formatNumericCellValue($vNodeValue, $cellStyleId),
             self::CELL_TYPE_DATE => $this->formatDateCellValue($vNodeValue),
             default => new Cell\ErrorCell($vNodeValue, null),
         };

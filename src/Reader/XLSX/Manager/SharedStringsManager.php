@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OpenSpout\Reader\XLSX\Manager;
 
-use DOMElement;
 use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Reader\Exception\SharedStringNotFoundException;
 use OpenSpout\Reader\Exception\XMLProcessingException;
@@ -33,6 +32,12 @@ final class SharedStringsManager
     public const XML_ATTRIBUTE_UNIQUE_COUNT = 'uniqueCount';
     public const XML_ATTRIBUTE_XML_SPACE = 'xml:space';
     public const XML_ATTRIBUTE_VALUE_PRESERVE = 'preserve';
+
+    /**
+     * Maximum length of a shared string, in bytes. Excel does not allow more than 32,767 characters per cell,
+     * which take less than 230 KB even if all of them are escaped (e.g. "_x0041_").
+     */
+    public const MAX_BYTES_PER_SHARED_STRING = 1024 * 1024;
 
     /** @var string Path of the XLSX file being read */
     private readonly string $filePath;
@@ -191,23 +196,33 @@ final class SharedStringsManager
 
     /**
      * Processes the shared strings item XML node which the given XML reader is positioned on.
+     * Once done, the XML reader is positioned on the end of that node.
+     *
+     * The nodes are read one by one, instead of expanding the item to a DOM element: an item can hold any number of them,
+     * and the memory taken by the DOM is not subject to PHP's "memory_limit".
      *
      * @param XMLReader $xmlReader         XML Reader positioned on a "<si>" node
      * @param int       $sharedStringIndex Index of the processed shared strings item
+     *
+     * @throws XMLProcessingException If the item is malformed or too long
      */
     private function processSharedStringsItem(XMLReader $xmlReader, int $sharedStringIndex): void
     {
         $sharedStringValue = '';
+        $itemDepth = $xmlReader->depth;
 
-        // NOTE: expand() will automatically decode all XML entities of the child nodes
-        $siNode = $xmlReader->expandElement();
-        $textNodes = $siNode->getElementsByTagName(self::XML_NODE_T);
+        /** @var array<int, string> $tagNames Names of the current node's ancestors, by depth */
+        $tagNames = [$itemDepth => self::XML_NODE_SI];
 
-        foreach ($textNodes as $textNode) {
-            if ($this->shouldExtractTextNodeValue($textNode)) {
-                $textNodeValue = $textNode->nodeValue;
-                \assert(null !== $textNodeValue);
-                $shouldPreserveWhitespace = $this->shouldPreserveWhitespace($textNode);
+        $hasNodes = !$xmlReader->isEmptyElement;
+        while ($hasNodes && $xmlReader->readNextDescendantElement($itemDepth)) {
+            $depth = $xmlReader->depth;
+            $tagName = $xmlReader->getCurrentNodeName();
+            $tagNames[$depth] = $tagName;
+
+            if (self::XML_NODE_T === $tagName && $this->shouldExtractTextNodeValue($tagNames[$depth - 1])) {
+                $shouldPreserveWhitespace = $this->shouldPreserveWhitespace($xmlReader);
+                $textNodeValue = $xmlReader->readText(self::MAX_BYTES_PER_SHARED_STRING - \strlen($sharedStringValue));
 
                 $sharedStringValue .= $shouldPreserveWhitespace
                     ? $textNodeValue
@@ -223,29 +238,25 @@ final class SharedStringsManager
      * Some text nodes are part of a node describing the pronunciation for instance.
      * We'll only consider the nodes whose parents are "<si>" or "<r>".
      *
-     * @param DOMElement $textNode Text node to check
+     * @param string $parentTagName Name of the parent of the text node to check
      *
      * @return bool Whether the given text node's value must be extracted
      */
-    private function shouldExtractTextNodeValue(DOMElement $textNode): bool
+    private function shouldExtractTextNodeValue(string $parentTagName): bool
     {
-        $parentNode = $textNode->parentNode;
-        \assert(null !== $parentNode);
-        $parentTagName = $parentNode->localName;
-
         return self::XML_NODE_SI === $parentTagName || self::XML_NODE_R === $parentTagName;
     }
 
     /**
      * If the text node has the attribute 'xml:space="preserve"', then preserve whitespace.
      *
-     * @param DOMElement $textNode The text node element (<t>) whose whitespace may be preserved
+     * @param XMLReader $xmlReader XML Reader positioned on the text node (<t>) whose whitespace may be preserved
      *
      * @return bool Whether whitespace should be preserved
      */
-    private function shouldPreserveWhitespace(DOMElement $textNode): bool
+    private function shouldPreserveWhitespace(XMLReader $xmlReader): bool
     {
-        $spaceValue = $textNode->getAttribute(self::XML_ATTRIBUTE_XML_SPACE);
+        $spaceValue = $xmlReader->getAttribute(self::XML_ATTRIBUTE_XML_SPACE);
 
         return self::XML_ATTRIBUTE_VALUE_PRESERVE === $spaceValue;
     }

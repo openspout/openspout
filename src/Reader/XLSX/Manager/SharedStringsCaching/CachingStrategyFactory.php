@@ -50,12 +50,25 @@ final readonly class CachingStrategyFactory implements CachingStrategyFactoryInt
      */
     public const MAX_NUM_STRINGS_PER_TEMP_FILE = 10000;
 
-    private MemoryLimit $memoryLimit;
+    /**
+     * The number of strings says nothing about their length, which is chosen by the file: as the whole temporary file is
+     * loaded in memory to access one of its strings, its size must be limited too.
+     */
+    public const MAX_BYTES_PER_TEMP_FILE = 1024 * 1024;
 
-    public function __construct(MemoryLimit $memoryLimit)
-    {
-        $this->memoryLimit = $memoryLimit;
-    }
+    /**
+     * Part of the memory limit that the strings kept in memory can take: the rest is left to the application.
+     */
+    public const MEMORY_LIMIT_DIVISOR = 8;
+
+    /**
+     * Maximum length of the strings kept in memory when the memory limit is unknown or unlimited.
+     */
+    public const DEFAULT_MAX_BYTES_IN_MEMORY = 16 * 1024 * 1024;
+
+    public function __construct(
+        private MemoryLimit $memoryLimit,
+    ) {}
 
     /**
      * Returns the best caching strategy, given the number of unique shared strings
@@ -68,36 +81,50 @@ final readonly class CachingStrategyFactory implements CachingStrategyFactoryInt
      */
     public function createBestCachingStrategy(?int $sharedStringsUniqueCount, string $tempFolder): CachingStrategyInterface
     {
-        if ($this->isInMemoryStrategyUsageSafe($sharedStringsUniqueCount)) {
-            return new InMemoryStrategy($sharedStringsUniqueCount);
+        $maxNumStringsInMemory = $this->getMaxNumStringsInMemory();
+
+        // if the number of shared strings is unknown, do not use "in memory" strategy
+        if (null !== $sharedStringsUniqueCount && $sharedStringsUniqueCount >= 0 && $sharedStringsUniqueCount <= $maxNumStringsInMemory) {
+            // The count comes from the file and can't be trusted: the strategy enforces the limits on the actual strings
+            return new InMemoryStrategy(
+                $maxNumStringsInMemory,
+                $this->getMaxBytesInMemory(),
+                $tempFolder,
+                self::MAX_NUM_STRINGS_PER_TEMP_FILE,
+                self::MAX_BYTES_PER_TEMP_FILE,
+            );
         }
 
-        return new FileBasedStrategy($tempFolder, self::MAX_NUM_STRINGS_PER_TEMP_FILE);
+        return new FileBasedStrategy($tempFolder, self::MAX_NUM_STRINGS_PER_TEMP_FILE, self::MAX_BYTES_PER_TEMP_FILE);
     }
 
     /**
-     * Returns whether it is safe to use in-memory caching, given the number of unique shared strings
-     * and the amount of memory available.
-     *
-     * @param null|int $sharedStringsUniqueCount Number of unique shared strings (NULL if unknown)
+     * Returns how many shared strings can safely be cached in memory, given the amount of memory available.
      */
-    private function isInMemoryStrategyUsageSafe(?int $sharedStringsUniqueCount): bool
+    private function getMaxNumStringsInMemory(): int
     {
-        // if the number of shared strings in unknown, do not use "in memory" strategy
-        if (null === $sharedStringsUniqueCount) {
-            return false;
-        }
-
         $memoryAvailable = $this->memoryLimit->getMemoryLimitInKB();
 
         if (-1 === (int) $memoryAvailable) {
             // if cannot get memory limit or if memory limit set as unlimited, don't trust and play safe
-            $isInMemoryStrategyUsageSafe = ($sharedStringsUniqueCount < self::MAX_NUM_STRINGS_PER_TEMP_FILE);
-        } else {
-            $memoryNeeded = $sharedStringsUniqueCount * self::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB;
-            $isInMemoryStrategyUsageSafe = ($memoryAvailable > $memoryNeeded);
+            return self::MAX_NUM_STRINGS_PER_TEMP_FILE - 1;
         }
 
-        return $isInMemoryStrategyUsageSafe;
+        // the strings must need less memory than the amount available
+        return (int) ceil($memoryAvailable / self::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB) - 1;
+    }
+
+    /**
+     * Returns the total length of the shared strings that can safely be cached in memory, given the amount of memory available.
+     */
+    private function getMaxBytesInMemory(): int
+    {
+        $memoryAvailable = $this->memoryLimit->getMemoryLimitInKB();
+
+        if (-1 === (int) $memoryAvailable) {
+            return self::DEFAULT_MAX_BYTES_IN_MEMORY;
+        }
+
+        return (int) ($memoryAvailable * 1024 / self::MEMORY_LIMIT_DIVISOR);
     }
 }

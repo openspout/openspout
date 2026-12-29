@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OpenSpout\Reader\Wrapper;
 
-use DOMElement;
 use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Reader\Exception\XMLProcessingException;
 use ZipArchive;
@@ -120,30 +119,64 @@ final class XMLReader extends \XMLReader
     }
 
     /**
-     * Returns a copy of the current element as a DOM element.
+     * Moves to the next element inside the element of the given depth, which the reader must already be in.
      *
-     * NOTE: unlike \XMLReader::expand, which may succeed on a malformed subtree
-     * (e.g. libxml2 < 2.15) or fail without reporting any error (e.g. libxml2 >= 2.15),
-     * this method throws in both cases.
+     * NOTE: do not use expand() nor readString() on untrusted files. They build a DOM of the whole element, which can hold
+     * any number of nodes, and whose memory is not subject to PHP's "memory_limit".
      *
-     * @see \XMLReader::expand
+     * @return bool TRUE if the reader is positioned on such an element, FALSE if it is positioned on the end of the parent one
      *
-     * @throws XMLProcessingException If an error/warning occurred, or the current node cannot be expanded
+     * @throws XMLProcessingException If an error/warning occurred, or the document ends before the element
      */
-    public function expandElement(): DOMElement
+    public function readNextDescendantElement(int $ancestorDepth): bool
     {
-        $this->useXMLInternalErrors();
+        while ($this->read()) {
+            if ($this->depth <= $ancestorDepth) {
+                return false;
+            }
 
-        // PHP emits a warning on failure, on top of the libxml errors
-        $node = @parent::expand();
-
-        $this->resetXMLInternalErrorsSettingAndThrowIfXMLErrorOccured();
-
-        if (!$node instanceof DOMElement) {
-            throw new XMLProcessingException('Unable to expand the current node');
+            if (self::ELEMENT === $this->nodeType) {
+                return true;
+            }
         }
 
-        return $node;
+        throw new XMLProcessingException('Unexpected end of the XML document');
+    }
+
+    /**
+     * Returns the text of the current element and of its descendants, with all the XML entities decoded.
+     * Once done, the reader is positioned on the end of the element.
+     *
+     * @param int $maxBytes Maximum length of the text
+     *
+     * @throws XMLProcessingException If an error/warning occurred, the document ends before the element, or the text is too long
+     */
+    public function readText(int $maxBytes): string
+    {
+        if ($this->isEmptyElement) {
+            return '';
+        }
+
+        $elementDepth = $this->depth;
+        $text = '';
+
+        while ($this->read()) {
+            if ($this->depth <= $elementDepth) {
+                return $text;
+            }
+
+            // NOTE: libxml reports any blank text as significant whitespace
+            $text .= match ($this->nodeType) {
+                self::TEXT, self::CDATA, self::SIGNIFICANT_WHITESPACE => $this->value,
+                default => '',
+            };
+
+            if (\strlen($text) > $maxBytes) {
+                throw new XMLProcessingException('The text of a cell is too long');
+            }
+        }
+
+        throw new XMLProcessingException('Unexpected end of the XML document');
     }
 
     /**
