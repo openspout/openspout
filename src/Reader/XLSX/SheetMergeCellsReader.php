@@ -6,6 +6,7 @@ namespace OpenSpout\Reader\XLSX;
 
 use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Reader\Common\XMLProcessor;
+use OpenSpout\Reader\Exception\XMLProcessingException;
 use OpenSpout\Reader\Wrapper\XMLReader;
 
 use function ltrim;
@@ -18,6 +19,16 @@ final class SheetMergeCellsReader
     public const XML_NODE_MERGE_CELL = 'mergeCell';
     public const XML_ATTRIBUTE_REF = 'ref';
 
+    /**
+     * Maximum number of merged cells in a file, all its sheets included.
+     */
+    public const MAX_MERGE_CELLS = 500000;
+
+    /**
+     * Maximum length of the reference of merged cells, in bytes. The longest one is "XFD1048576:XFD1048576".
+     */
+    public const MAX_BYTES_PER_REF = 64;
+
     /** @var list<string> Merged cells list */
     private array $mergeCells = [];
 
@@ -25,12 +36,17 @@ final class SheetMergeCellsReader
      * @param string       $filePath             Path of the XLSX file being read
      * @param string       $sheetDataXMLFilePath Path of the sheet data XML file as in [Content_Types].xml
      * @param XMLProcessor $xmlProcessor         Helper to process XML files
+     * @param int          $numMergeCells        Number of merged cells already read from the other sheets
+     *
+     * @throws IOException            If the sheet data XML file cannot be opened
+     * @throws XMLProcessingException If there are too many merged cells, or a reference is too long
      */
     public function __construct(
         string $filePath,
         string $sheetDataXMLFilePath,
         XMLReader $xmlReader,
-        XMLProcessor $xmlProcessor
+        XMLProcessor $xmlProcessor,
+        private readonly int $numMergeCells = 0,
     ) {
         $sheetDataXMLFilePath = ltrim($sheetDataXMLFilePath, '/');
 
@@ -62,7 +78,18 @@ final class SheetMergeCellsReader
      */
     private function processMergeCellsStartingNode(XMLReader $xmlReader): int
     {
-        $this->mergeCells[] = $xmlReader->getAttribute(self::XML_ATTRIBUTE_REF);
+        $ref = $xmlReader->getAttribute(self::XML_ATTRIBUTE_REF);
+        \assert(null !== $ref);
+
+        if (\strlen($ref) > self::MAX_BYTES_PER_REF) {
+            throw new XMLProcessingException(\sprintf('The reference of merged cells is too long: the limit is %d bytes.', self::MAX_BYTES_PER_REF));
+        }
+
+        if ($this->numMergeCells + \count($this->mergeCells) >= self::MAX_MERGE_CELLS) {
+            throw new XMLProcessingException(\sprintf('The file has too many merged cells: the limit is %d.', self::MAX_MERGE_CELLS));
+        }
+
+        $this->mergeCells[] = $ref;
 
         return XMLProcessor::PROCESSING_CONTINUE;
     }

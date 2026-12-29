@@ -7,6 +7,7 @@ namespace OpenSpout\Reader\XLSX;
 use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Reader\Common\ColumnWidth;
 use OpenSpout\Reader\Common\XMLProcessor;
+use OpenSpout\Reader\Exception\XMLProcessingException;
 use OpenSpout\Reader\Wrapper\XMLReader;
 
 final class SheetHeaderReader
@@ -32,6 +33,9 @@ final class SheetHeaderReader
     /** @var ColumnWidth[] The widths of the columns in the sheet, if specified */
     private array $columnWidths = [];
 
+    /** @var bool Whether the widths of the columns have been read: it is done only when they are needed */
+    private bool $hasReadColumnWidths = false;
+
     /**
      * @param string       $filePath             Path of the XLSX file being read
      * @param string       $sheetDataXMLFilePath Path of the sheet data XML file as in [Content_Types].xml
@@ -53,17 +57,8 @@ final class SheetHeaderReader
         $this->xmlProcessor->registerCallback(self::XML_NODE_COL, XMLProcessor::NODE_TYPE_START, [$this, 'processColStartingNode']);
         $this->xmlProcessor->registerCallback(self::XML_NODE_SHEETDATA, XMLProcessor::NODE_TYPE_START, [$this, 'processSheetDataStartingNode']);
 
-        // The reader should be unused, but we close to be sure
-        $this->xmlReader->close();
-
-        if (false === $this->xmlReader->openFileInZip($this->filePath, $this->sheetDataXMLFilePath)) {
-            throw new IOException("Could not open \"{$this->sheetDataXMLFilePath}\".");
-        }
-
-        // Now read the entire header of the sheet, until we reach the <sheetData> element
-        $this->xmlProcessor->readUntilStopped();
-
-        // We don't need the reader anymore, so we close it
+        // Fail early if the file does not exist
+        $this->openFile();
         $this->xmlReader->close();
     }
 
@@ -71,10 +66,38 @@ final class SheetHeaderReader
      * @internal
      *
      * @return ColumnWidth[]
+     *
+     * @throws IOException            If the sheet data XML file cannot be opened
+     * @throws XMLProcessingException If the sheet data XML file cannot be read
      */
     public function getColumnWidths(): array
     {
+        if (!$this->hasReadColumnWidths) {
+            $this->openFile();
+            $this->columnWidths = [];
+
+            // Read the entire header of the sheet, until we reach the <sheetData> element
+            $this->xmlProcessor->readUntilStopped();
+
+            // We don't need the reader anymore, so we close it
+            $this->xmlReader->close();
+            $this->hasReadColumnWidths = true;
+        }
+
         return $this->columnWidths;
+    }
+
+    /**
+     * @throws IOException If the sheet data XML file cannot be opened
+     */
+    private function openFile(): void
+    {
+        // The reader should be unused, but we close to be sure
+        $this->xmlReader->close();
+
+        if (false === $this->xmlReader->openFileInZip($this->filePath, $this->sheetDataXMLFilePath)) {
+            throw new IOException("Could not open \"{$this->sheetDataXMLFilePath}\".");
+        }
     }
 
     /**
@@ -84,6 +107,11 @@ final class SheetHeaderReader
      */
     private function processColStartingNode(XMLReader $xmlReader): int
     {
+        // Every "<col>" stands for at least one column, so there can't be more of them than columns
+        if (\count($this->columnWidths) >= RowIterator::MAX_COLUMNS_EXCEL) {
+            return XMLProcessor::PROCESSING_STOP;
+        }
+
         $min = (int) $xmlReader->getAttribute(self::XML_ATTRIBUTE_MIN);
         $max = (int) $xmlReader->getAttribute(self::XML_ATTRIBUTE_MAX);
         $width = (float) $xmlReader->getAttribute(self::XML_ATTRIBUTE_WIDTH);

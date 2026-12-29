@@ -7,6 +7,7 @@ namespace OpenSpout\Reader\XLSX\Manager;
 use OpenSpout\Common\Helper\Escaper\XLSX;
 use OpenSpout\Reader\Common\Manager\RowManager;
 use OpenSpout\Reader\Common\XMLProcessor;
+use OpenSpout\Reader\Exception\XMLProcessingException;
 use OpenSpout\Reader\Wrapper\XMLReader;
 use OpenSpout\Reader\XLSX\Helper\CellValueFormatter;
 use OpenSpout\Reader\XLSX\Options;
@@ -52,6 +53,17 @@ final class SheetManager
     public const SHEET_STATE_HIDDEN = 'hidden';
     public const SHEET_STATE_VERY_HIDDEN = 'veryHidden';
 
+    /**
+     * Maximum number of sheets in a file. Excel has no fixed limit, LibreOffice allows 10,000 sheets.
+     */
+    public const MAX_SHEETS = 10000;
+
+    /**
+     * Maximum length of the name of a sheet, of its ID and of its path, in bytes.
+     * It is way more than the 31 characters that Excel allows for a name.
+     */
+    public const MAX_BYTES_PER_SHEET_ATTRIBUTE = 1024;
+
     /** @var string Path of the XLSX file being read */
     private readonly string $filePath;
 
@@ -63,11 +75,20 @@ final class SheetManager
     /** @var XLSX Used to unescape XML data */
     private readonly XLSX $escaper;
 
-    /** @var Sheet[] List of sheets */
-    private array $sheets;
+    /** @var list<array{id: string, name: string, isVisible: bool}> Attributes of the "<sheet>" nodes */
+    private array $sheetNodes;
 
-    /** @var int Index of the sheet currently read */
-    private int $currentSheetIndex;
+    /** @var StyleManager Manages styles, which all the sheets share */
+    private StyleManager $styleManager;
+
+    /** @var array<string, SheetHeaderReader> Header readers, by path of the sheet data XML file */
+    private array $sheetHeaderReaders = [];
+
+    /** @var array<string, list<string>> Merged cells, by path of the sheet data XML file */
+    private array $mergeCells = [];
+
+    /** @var int Number of merged cells read so far, in all the sheet data XML files */
+    private int $numMergeCells = 0;
 
     /** @var int Index of the active sheet (0 by default) */
     private int $activeSheetIndex;
@@ -89,11 +110,12 @@ final class SheetManager
      * The paths to the sheets' data are read from the [Content_Types].xml file.
      *
      * @return Sheet[] Sheets within the XLSX file
+     *
+     * @throws XMLProcessingException If there are too many sheets or merged cells, or the name, the ID or the path of a sheet is too long
      */
     public function getSheets(): array
     {
-        $this->sheets = [];
-        $this->currentSheetIndex = 0;
+        $this->sheetNodes = [];
         $this->activeSheetIndex = 0; // By default, the first sheet is active
 
         $xmlReader = new XMLReader();
@@ -109,7 +131,7 @@ final class SheetManager
             $xmlReader->close();
         }
 
-        return $this->sheets;
+        return $this->createSheets();
     }
 
     /**
@@ -148,9 +170,27 @@ final class SheetManager
      */
     private function processSheetStartingNode(XMLReader $xmlReader): int
     {
-        $isSheetActive = ($this->currentSheetIndex === $this->activeSheetIndex);
-        $this->sheets[] = $this->getSheetFromSheetXMLNode($xmlReader, $this->currentSheetIndex, $isSheetActive);
-        ++$this->currentSheetIndex;
+        if (\count($this->sheetNodes) >= self::MAX_SHEETS) {
+            throw new XMLProcessingException(\sprintf('The file has too many sheets: the limit is %d.', self::MAX_SHEETS));
+        }
+
+        $sheetId = $xmlReader->getAttribute(self::XML_ATTRIBUTE_R_ID);
+        \assert(null !== $sheetId);
+
+        $escapedSheetName = $xmlReader->getAttribute(self::XML_ATTRIBUTE_NAME);
+        \assert(null !== $escapedSheetName);
+
+        if (max(\strlen($sheetId), \strlen($escapedSheetName)) > self::MAX_BYTES_PER_SHEET_ATTRIBUTE) {
+            throw new XMLProcessingException(\sprintf('The name or the ID of a sheet is too long: the limit is %d bytes.', self::MAX_BYTES_PER_SHEET_ATTRIBUTE));
+        }
+
+        $sheetState = $xmlReader->getAttribute(self::XML_ATTRIBUTE_STATE);
+
+        $this->sheetNodes[] = [
+            'id' => $sheetId,
+            'name' => $this->escaper->unescape($escapedSheetName),
+            'isVisible' => self::SHEET_STATE_HIDDEN !== $sheetState && self::SHEET_STATE_VERY_HIDDEN !== $sheetState,
+        ];
 
         return XMLProcessor::PROCESSING_CONTINUE;
     }
@@ -164,115 +204,95 @@ final class SheetManager
     }
 
     /**
-     * Returns an instance of a sheet, given the XML node describing the sheet - from "workbook.xml".
-     * We can find the XML file path describing the sheet inside "workbook.xml.res", by mapping with the sheet ID
-     * ("r:id" in "workbook.xml", "Id" in "workbook.xml.res").
-     *
-     * @param XMLReader $xmlReaderOnSheetNode XML Reader instance, pointing on the node describing the sheet, as defined in "workbook.xml"
-     * @param int       $sheetIndexZeroBased  Index of the sheet, based on order of appearance in the workbook (zero-based)
-     * @param bool      $isSheetActive        Whether this sheet was defined as active
-     *
-     * @return Sheet Sheet instance
+     * @return Sheet[]
      */
-    private function getSheetFromSheetXMLNode(XMLReader $xmlReaderOnSheetNode, int $sheetIndexZeroBased, bool $isSheetActive): Sheet
+    private function createSheets(): array
     {
-        $sheetId = $xmlReaderOnSheetNode->getAttribute(self::XML_ATTRIBUTE_R_ID);
-        \assert(null !== $sheetId);
+        $sheetDataXMLFilePaths = $this->readSheetDataXMLFilePaths();
 
-        $sheetState = $xmlReaderOnSheetNode->getAttribute(self::XML_ATTRIBUTE_STATE);
-        $isSheetVisible = (self::SHEET_STATE_HIDDEN !== $sheetState && self::SHEET_STATE_VERY_HIDDEN !== $sheetState);
-
-        $escapedSheetName = $xmlReaderOnSheetNode->getAttribute(self::XML_ATTRIBUTE_NAME);
-        \assert(null !== $escapedSheetName);
-        $sheetName = $this->escaper->unescape($escapedSheetName);
-
-        $sheetDataXMLFilePath = $this->getSheetDataXMLFilePathForSheetId($sheetId);
-
-        $mergeCells = [];
-        if ($this->options->SHOULD_LOAD_MERGE_CELLS) {
-            $mergeCells = (new SheetMergeCellsReader(
-                $this->filePath,
-                $sheetDataXMLFilePath,
-                $xmlReader = new XMLReader(),
-                new XMLProcessor($xmlReader)
-            ))->getMergeCells();
+        $sheets = [];
+        foreach ($this->sheetNodes as $sheetIndex => $sheetNode) {
+            $sheets[] = $this->createSheet($sheetNode, $sheetIndex, $sheetDataXMLFilePaths[$sheetNode['id']] ?? '');
         }
 
+        return $sheets;
+    }
+
+    /**
+     * @param array{id: string, name: string, isVisible: bool} $sheetNode            Attributes of the "<sheet>" node, in "workbook.xml"
+     * @param int                                              $sheetIndex           Index of the sheet, based on order of appearance in the workbook (zero-based)
+     * @param string                                           $sheetDataXMLFilePath Path of the XML file containing the sheet data
+     */
+    private function createSheet(array $sheetNode, int $sheetIndex, string $sheetDataXMLFilePath): Sheet
+    {
         return new Sheet(
-            $this->createRowIterator($this->filePath, $sheetDataXMLFilePath, $this->options, $this->sharedStringsManager),
-            $this->createSheetHeaderReader($this->filePath, $sheetDataXMLFilePath),
-            $sheetIndexZeroBased,
-            $sheetName,
-            $isSheetActive,
-            $isSheetVisible,
-            $mergeCells
+            $this->createRowIterator($sheetDataXMLFilePath),
+            // Any number of sheets can point to the same XML file: what is read from it is shared between them
+            $this->sheetHeaderReaders[$sheetDataXMLFilePath] ??= $this->createSheetHeaderReader($sheetDataXMLFilePath),
+            $sheetIndex,
+            $sheetNode['name'],
+            $sheetIndex === $this->activeSheetIndex,
+            $sheetNode['isVisible'],
+            $this->options->SHOULD_LOAD_MERGE_CELLS
+                ? $this->mergeCells[$sheetDataXMLFilePath] ??= $this->readMergeCells($sheetDataXMLFilePath)
+                : []
         );
     }
 
     /**
-     * @param string $sheetId The sheet ID, as defined in "workbook.xml"
+     * Finds the XML files containing the data of the sheets, by mapping "r:id" in "workbook.xml" with "Id" in "workbook.xml.rels".
+     * It is done for all the sheets at once, as reading the file again for each of them would take a quadratic time.
      *
-     * @return string The XML file path describing the sheet inside "workbook.xml.res", for the given sheet ID
+     * @return array<string, string> Paths, without the leading slash, by sheet ID
      */
-    private function getSheetDataXMLFilePathForSheetId(string $sheetId): string
+    private function readSheetDataXMLFilePaths(): array
     {
-        $sheetDataXMLFilePath = '';
+        $sheetIds = array_fill_keys(array_column($this->sheetNodes, 'id'), true);
+        $sheetDataXMLFilePaths = [];
 
-        // find the file path of the sheet, by looking at the "workbook.xml.res" file
         $xmlReader = new XMLReader();
         if ($xmlReader->openFileInZip($this->filePath, self::WORKBOOK_XML_RELS_FILE_PATH)) {
-            while ($xmlReader->read()) {
-                if ($xmlReader->isPositionedOnStartingNode(self::XML_NODE_RELATIONSHIP)) {
-                    $relationshipSheetId = $xmlReader->getAttribute(self::XML_ATTRIBUTE_ID);
+            while ($xmlReader->readUntilNodeFound(self::XML_NODE_RELATIONSHIP)) {
+                $sheetId = $xmlReader->getAttribute(self::XML_ATTRIBUTE_ID);
 
-                    if ($relationshipSheetId === $sheetId) {
-                        // In workbook.xml.rels, it is only "worksheets/sheet1.xml"
-                        // In [Content_Types].xml, the path is "/xl/worksheets/sheet1.xml"
-                        $sheetDataXMLFilePath = $xmlReader->getAttribute(self::XML_ATTRIBUTE_TARGET);
-                        \assert(null !== $sheetDataXMLFilePath);
-
-                        // sometimes, the sheet data file path already contains "/xl/"...
-                        if (!str_starts_with($sheetDataXMLFilePath, '/xl/')) {
-                            $sheetDataXMLFilePath = '/xl/'.$sheetDataXMLFilePath;
-
-                            break;
-                        }
-                    }
+                // Keep only what is needed, as there can be any number of relationships
+                if (null === $sheetId || !isset($sheetIds[$sheetId])) {
+                    continue;
                 }
+
+                $target = $xmlReader->getAttribute(self::XML_ATTRIBUTE_TARGET);
+                \assert(null !== $target);
+
+                if (\strlen($target) > self::MAX_BYTES_PER_SHEET_ATTRIBUTE) {
+                    throw new XMLProcessingException(\sprintf('The path of a sheet is too long: the limit is %d bytes.', self::MAX_BYTES_PER_SHEET_ATTRIBUTE));
+                }
+
+                // The path is usually relative ("worksheets/sheet1.xml"), but it can be absolute too ("/xl/worksheets/sheet1.xml")
+                $sheetDataXMLFilePaths[$sheetId] ??= str_starts_with($target, '/xl/')
+                    ? ltrim($target, '/')
+                    : 'xl/'.$target;
             }
 
             $xmlReader->close();
         }
 
-        return $sheetDataXMLFilePath;
+        return $sheetDataXMLFilePaths;
     }
 
-    private function createRowIterator(
-        string $filePath,
-        string $sheetDataXMLFilePath,
-        Options $options,
-        SharedStringsManager $sharedStringsManager
-    ): RowIterator {
-        $workbookRelationshipsManager = new WorkbookRelationshipsManager($filePath);
-        $styleManager = new StyleManager(
-            $filePath,
-            $workbookRelationshipsManager->hasStylesXMLFile()
-                ? $workbookRelationshipsManager->getStylesXMLFilePath()
-                : null
-        );
-
+    private function createRowIterator(string $sheetDataXMLFilePath): RowIterator
+    {
         $cellValueFormatter = new CellValueFormatter(
-            $sharedStringsManager,
-            $styleManager,
-            $options->SHOULD_FORMAT_DATES,
-            $options->SHOULD_USE_1904_DATES,
-            new XLSX()
+            $this->sharedStringsManager,
+            $this->styleManager ??= $this->createStyleManager(),
+            $this->options->SHOULD_FORMAT_DATES,
+            $this->options->SHOULD_USE_1904_DATES,
+            $this->escaper
         );
 
         return new RowIterator(
-            $filePath,
+            $this->filePath,
             $sheetDataXMLFilePath,
-            $options->SHOULD_PRESERVE_EMPTY_ROWS,
+            $this->options->SHOULD_PRESERVE_EMPTY_ROWS,
             $xmlReader = new XMLReader(),
             new XMLProcessor($xmlReader),
             $cellValueFormatter,
@@ -280,17 +300,45 @@ final class SheetManager
         );
     }
 
-    private function createSheetHeaderReader(
-        string $filePath,
-        string $sheetDataXMLFilePath
-    ): SheetHeaderReader {
+    private function createStyleManager(): StyleManager
+    {
+        $workbookRelationshipsManager = new WorkbookRelationshipsManager($this->filePath);
+
+        return new StyleManager(
+            $this->filePath,
+            $workbookRelationshipsManager->hasStylesXMLFile()
+                ? $workbookRelationshipsManager->getStylesXMLFilePath()
+                : null
+        );
+    }
+
+    private function createSheetHeaderReader(string $sheetDataXMLFilePath): SheetHeaderReader
+    {
         $xmlReader = new XMLReader();
 
         return new SheetHeaderReader(
-            $filePath,
+            $this->filePath,
             $sheetDataXMLFilePath,
             $xmlReader,
             new XMLProcessor($xmlReader)
         );
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function readMergeCells(string $sheetDataXMLFilePath): array
+    {
+        $xmlReader = new XMLReader();
+        $mergeCells = (new SheetMergeCellsReader(
+            $this->filePath,
+            $sheetDataXMLFilePath,
+            $xmlReader,
+            new XMLProcessor($xmlReader),
+            $this->numMergeCells
+        ))->getMergeCells();
+        $this->numMergeCells += \count($mergeCells);
+
+        return $mergeCells;
     }
 }
