@@ -367,8 +367,8 @@ final class RowIterator implements RowIteratorInterface
 
         ++$this->numReadRows;
 
-        // If needed, we fill the empty cells
-        if (0 === $this->numColumns) {
+        // If needed, we fill the empty cells. The dimension comes from the file and can be too small.
+        if ($this->lastColumnIndexProcessed >= $this->numColumns) {
             $this->currentlyProcessedRow = $this->rowManager->fillMissingIndexesWithEmptyCells($this->currentlyProcessedRow);
         }
 
