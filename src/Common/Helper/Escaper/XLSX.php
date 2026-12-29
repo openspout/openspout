@@ -222,7 +222,13 @@ final readonly class XLSX implements EscaperInterface
     private function escapeEscapeCharacter(string $string): string
     {
         // The last underscore can also start the next escape, as in _x0041_x0007_.
-        return preg_replace('/_(?=x[0-9A-Fa-f]{4}_)/', '_x005F_', $string);
+        // A control character or noncharacter will itself become _xHHHH_, and its first underscore
+        // would complete an escape: "_x0041\x07" must not become _x0041_x0007_.
+        return preg_replace(
+            '/_(?=x[0-9A-Fa-f]{4}(?:_|'.self::escapableControlCharactersPattern.'|\xEF\xBF\xBE|\xEF\xBF\xBF))/',
+            '_x005F_',
+            $string
+        );
     }
 
     /**
@@ -245,30 +251,15 @@ final readonly class XLSX implements EscaperInterface
             return $string;
         }
 
-        $unescapedString = $string;
+        static $pattern = null;
+        $pattern ??= '/_x005F_(?=x[0-9A-Fa-f]{4}_)|'.implode('|', array_keys(self::controlCharactersEscapingMap)).'/';
 
-        foreach (self::controlCharactersEscapingMap as $escapedCharValue => $charValue) {
-            // only unescape characters that don't contain the escaped escape character for now
-            $unescapedString = preg_replace("/(?<!_x005F)({$escapedCharValue})/", $charValue, $unescapedString);
-        }
-
-        return $this->unescapeEscapeCharacter($unescapedString);
-    }
-
-    /**
-     * Unecapes the escape character: "_x005F_x0000_" => "_x0000_".
-     *
-     * @param string $string String to unescape
-     *
-     * @return string The unescaped string
-     */
-    private function unescapeEscapeCharacter(string $string): string
-    {
-        // the pattern below needs "_x005F"
-        if (!str_contains($string, '_x005F')) {
-            return $string;
-        }
-
-        return preg_replace('/_x005F(_x[0-9A-Fa-f]{4})(?=_)/', '$1', $string);
+        return preg_replace_callback(
+            $pattern,
+            static fn (array $matches): string => '_x005F_' === $matches[0]
+                ? '_'
+                : self::controlCharactersEscapingMap[$matches[0]],
+            $string
+        );
     }
 }
