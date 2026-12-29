@@ -76,6 +76,38 @@ final class StyleManagerTest extends TestCase
         }
     }
 
+    public function testShouldFormatNumericValueAsDateWithEastAsianDateFormats(): void
+    {
+        foreach ([...range(27, 36), ...range(50, 58)] as $numFmtId) {
+            $styleManager = $this->getStyleManagerMock([[], ['applyNumberFormat' => true, 'numFmtId' => $numFmtId]]);
+
+            self::assertTrue($styleManager->shouldFormatNumericValueAsDate(1));
+            self::assertNotSame('', $styleManager->getNumberFormatCode(1));
+        }
+    }
+
+    public function testEastAsianFormatsThatAreDatesOrTimesShouldShowBoth(): void
+    {
+        // these ids are times in "zh-tw" (and some of them in "zh-cn"), but dates in "ja-jp" and "ko-kr"
+        foreach ([34, 35, 52, 53, 55, 56] as $numFmtId) {
+            $styleManager = $this->getStyleManagerMock([[], ['applyNumberFormat' => true, 'numFmtId' => $numFmtId]]);
+
+            self::assertSame('yyyy/m/d h:mm:ss', $styleManager->getNumberFormatCode(1));
+        }
+    }
+
+    public function testFormatOfTheFileShouldReplaceEastAsianDateFormat(): void
+    {
+        $stylesAttributes = [[], ['applyNumberFormat' => true, 'numFmtId' => 31]];
+
+        $styleManager = $this->getStyleManagerMock($stylesAttributes, [31 => 'yyyy"年"m"月"d"日"']);
+        self::assertTrue($styleManager->shouldFormatNumericValueAsDate(1));
+        self::assertSame('yyyy"年"m"月"d"日"', $styleManager->getNumberFormatCode(1));
+
+        $styleManager = $this->getStyleManagerMock($stylesAttributes, [31 => '0.00']);
+        self::assertFalse($styleManager->shouldFormatNumericValueAsDate(1));
+    }
+
     public function testShouldFormatNumericValueAsDateWhenApplyNumberFormatNotSetAndUsingBuiltinDateFormat(): void
     {
         $styleManager = $this->getStyleManagerMock([[], ['applyNumberFormat' => null, 'numFmtId' => 14]]);
