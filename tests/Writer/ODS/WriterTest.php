@@ -14,6 +14,7 @@ use DOMNode;
 use finfo;
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\ImageCell;
+use OpenSpout\Common\Entity\Comment\TextRun;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\Common\Exception\InvalidArgumentException;
 use OpenSpout\Common\Exception\IOException;
@@ -766,6 +767,18 @@ final class WriterTest extends TestCase
 
         $this->expectException(UnsupportedTypeException::class);
         $writer->addRow(new Row([new ImageCell($this->testImagePath, 1, 1)]));
+    }
+
+    public function testWriteTextRunCellShouldThrowException(): void
+    {
+        $fileName = 'test_text_run_cell_throws.ods';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+        $options = new Options(tempFolder: (new TestUsingResource())->getTempFolderPath());
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+
+        $this->expectException(UnsupportedTypeException::class);
+        $writer->addRow(new Row([Cell::fromValue([new TextRun('Hello')])]));
     }
 
     public function testCompressionLevelAcceptsZeroToNine(): void

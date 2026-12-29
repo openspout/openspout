@@ -247,6 +247,8 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
             $data .= '/>';
         } elseif ($cell instanceof Cell\ImageCell) {
             throw new UnsupportedTypeException('ImageCell is not supported in ODS format.');
+        } elseif ($cell instanceof Cell\TextRunCell) {
+            throw new UnsupportedTypeException('TextRunCell is not supported in ODS format.');
         }
 
         return $data;
