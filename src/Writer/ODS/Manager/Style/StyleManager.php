@@ -440,7 +440,7 @@ final readonly class StyleManager extends CommonStyleManager
         $content = '<style:table-cell-properties ';
 
         if (null !== $style->shouldWrapText) {
-            $content .= $this->getWrapTextXMLContent($style->shouldWrapText);
+            $content .= $this->getWrapTextXMLContent($style->shouldWrapText, null === $style->cellVerticalAlignment);
         }
 
         if (null !== ($border = $style->border)) {
@@ -461,9 +461,14 @@ final readonly class StyleManager extends CommonStyleManager
     /**
      * Returns the contents of the wrap text definition for the "<style:table-cell-properties>" section.
      */
-    private function getWrapTextXMLContent(bool $shouldWrapText): string
+    private function getWrapTextXMLContent(bool $shouldWrapText, bool $withAutomaticVerticalAlignment): string
     {
-        return ' fo:wrap-option="'.($shouldWrapText ? '' : 'no-').'wrap" style:vertical-align="automatic" ';
+        $content = ' fo:wrap-option="'.($shouldWrapText ? '' : 'no-').'wrap" ';
+        if ($withAutomaticVerticalAlignment) {
+            $content .= 'style:vertical-align="automatic" ';
+        }
+
+        return $content;
     }
 
     /**

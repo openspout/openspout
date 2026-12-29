@@ -52,6 +52,22 @@ final readonly class CellValueFormatter
     public const string XML_ATTRIBUTE_C = 'text:c';
 
     /**
+     * List of XML nodes, other than whitespaces, whose text is a part of the text around them.
+     * The last ones are fields, which contain the text that they show.
+     */
+    private const array INLINE_XML_NODES = [
+        self::XML_NODE_TEXT_A => true,
+        self::XML_NODE_TEXT_SPAN => true,
+        'text:date' => true,
+        'text:time' => true,
+        'text:title' => true,
+        'text:sheet-name' => true,
+        'text:file-name' => true,
+        'text:page-number' => true,
+        'text:page-count' => true,
+    ];
+
+    /**
      * List of XML nodes representing whitespaces and their corresponding value.
      */
     private const array WHITESPACE_XML_NODES = [
@@ -313,7 +329,7 @@ final readonly class CellValueFormatter
                 $textValue .= $childNode->nodeValue;
             } elseif ($this->isWhitespaceNode($childNode->nodeName) && $childNode instanceof DOMElement) {
                 $textValue .= $this->transformWhitespaceNode($childNode, $numRepeatedSpacesLeft);
-            } elseif (self::XML_NODE_TEXT_A === $childNode->nodeName || self::XML_NODE_TEXT_SPAN === $childNode->nodeName) {
+            } elseif (isset(self::INLINE_XML_NODES[$childNode->nodeName])) {
                 $textValue .= $this->extractTextValueFromNode($childNode, $numRepeatedSpacesLeft);
             }
         }
