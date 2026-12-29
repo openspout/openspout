@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace OpenSpout\Reader\ODS\Helper;
 
 use DateInterval;
-use DOMDocument;
-use DOMElement;
 use OpenSpout\Common\Helper\Escaper\ODS;
 use OpenSpout\Reader\Exception\InvalidValueException;
+use OpenSpout\Reader\Wrapper\XMLReader;
+use OpenSpout\TestUsingResource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -152,7 +152,7 @@ final class CellValueFormatterTest extends TestCase
         ];
     }
 
-    private function getTimeNode(string $timeValue): DOMElement
+    private function getTimeNode(string $timeValue): XMLReader
     {
         return $this->getNode("office:value-type=\"time\" office:time-value=\"{$timeValue}\"", '');
     }
@@ -160,24 +160,19 @@ final class CellValueFormatterTest extends TestCase
     /**
      * @param null|string $booleanValue Value of the "office:boolean-value" attribute, null to omit the attribute
      */
-    private function getBooleanNode(?string $booleanValue): DOMElement
+    private function getBooleanNode(?string $booleanValue): XMLReader
     {
         $booleanAttribute = null === $booleanValue ? '' : " office:boolean-value=\"{$booleanValue}\"";
 
         return $this->getNode('office:value-type="boolean"'.$booleanAttribute, '');
     }
 
-    private function getNode(string $attributes, string $content): DOMElement
+    private function getNode(string $attributes, string $content): XMLReader
     {
-        $document = new DOMDocument();
-        self::assertTrue($document->loadXML(
+        return (new TestUsingResource())->createXMLReaderPositionedOn(
+            'table:table-cell',
             '<table:table-cell xmlns:table="urn:table" xmlns:office="urn:office" xmlns:text="urn:text" xmlns:dc="urn:dc" xmlns:draw="urn:draw"'
             .' '.$attributes.'>'.$content.'</table:table-cell>'
-        ));
-
-        $node = $document->documentElement;
-        self::assertInstanceOf(DOMElement::class, $node);
-
-        return $node;
+        );
     }
 }

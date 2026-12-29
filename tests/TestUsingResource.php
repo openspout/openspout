@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace OpenSpout;
 
+use OpenSpout\Reader\Wrapper\XMLReader;
 use PHPUnit\Framework\Assert;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
+use ZipArchive;
 
 /**
  * @internal
@@ -91,6 +93,72 @@ final readonly class TestUsingResource
         mkdir($this->tempFolderPath, 0o700, true);
 
         return $this->tempFolderPath;
+    }
+
+    /**
+     * Creates a ZIP file, such as a spreadsheet.
+     *
+     * @param array<string, list<string>> $files Contents of the files, by path: their parts are written one by one,
+     *                                           as they can be too long to be joined in memory
+     *
+     * @return string Path of the ZIP file
+     */
+    public function createZipFile(string $resourceName, array $files): string
+    {
+        $resourcePath = $this->getGeneratedResourcePath($resourceName);
+        $temporaryPaths = [];
+
+        $zip = new ZipArchive();
+        $zip->open($resourcePath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+        foreach ($files as $path => $parts) {
+            $temporaryPath = $resourcePath.'.'.\count($temporaryPaths);
+            $temporaryPaths[] = $temporaryPath;
+            $file = fopen($temporaryPath, 'w');
+            \assert(false !== $file);
+            foreach ($parts as $part) {
+                fwrite($file, $part);
+            }
+            fclose($file);
+            $zip->addFile($temporaryPath, $path);
+        }
+        $zip->close();
+        array_map(unlink(...), $temporaryPaths);
+
+        return $resourcePath;
+    }
+
+    public function createXMLReaderPositionedOn(string $nodeName, string $xml): XMLReader
+    {
+        $xmlReader = new XMLReader();
+        Assert::assertTrue($xmlReader->openFileInZip($this->createZipFile('xml_reader.zip', ['file.xml' => [$xml]]), 'file.xml'));
+        Assert::assertTrue($xmlReader->readUntilNodeFound($nodeName));
+
+        return $xmlReader;
+    }
+
+    /**
+     * Returns how much the memory of the whole process grows at most while running the given function.
+     * Unlike what memory_get_peak_usage() returns, it includes the memory taken by libxml.
+     */
+    public static function getProcessMemoryGrowth(callable $function): int
+    {
+        if (!is_writable('/proc/self/clear_refs')) {
+            Assert::markTestSkipped('The memory of the process is only known on Linux');
+        }
+
+        // The peak is the one of the whole life of the process, unless it is reset
+        file_put_contents('/proc/self/clear_refs', '5');
+        $peakBefore = self::getProcessPeakMemory();
+        $function();
+
+        return self::getProcessPeakMemory() - $peakBefore;
+    }
+
+    private static function getProcessPeakMemory(): int
+    {
+        Assert::assertSame(1, preg_match('/^VmHWM:\s+(\d+) kB$/m', (string) file_get_contents('/proc/self/status'), $matches));
+
+        return (int) $matches[1] * 1024;
     }
 
     /**

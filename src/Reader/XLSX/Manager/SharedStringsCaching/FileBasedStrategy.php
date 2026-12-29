@@ -9,7 +9,7 @@ use OpenSpout\Reader\Exception\SharedStringNotFoundException;
 
 /**
  * This class implements the file-based caching strategy for shared strings.
- * Shared strings are stored in small files (with a max number of strings per file).
+ * Shared strings are stored in small files (with a max number of strings per file, and a max size).
  * This strategy is slower than an in-memory strategy but is used to avoid out of memory crashes.
  *
  * @internal
@@ -34,63 +34,71 @@ final class FileBasedStrategy implements CachingStrategyInterface
      */
     private readonly int $maxNumStringsPerTempFile;
 
+    /**
+     * @var int Size from which a temp file does not accept any other string
+     *
+     * @see CachingStrategyFactory::MAX_BYTES_PER_TEMP_FILE
+     */
+    private readonly int $maxBytesPerTempFile;
+
+    /** @var list<int> Index of the first shared string stored in each temp file */
+    private array $firstIndexes = [];
+
+    /** @var int Size of the temp file currently being written to */
+    private int $numBytesInTempFile = 0;
+
     /** @var null|resource Pointer to the last temp file a shared string was written to */
     private $tempFilePointer;
 
-    /**
-     * @var string Path of the temporary file whose contents is currently stored in memory
-     *
-     * @see CachingStrategyFactory::MAX_NUM_STRINGS_PER_TEMP_FILE
-     */
-    private string $readMemoryTempFilePath = '';
+    /** @var null|int Number of the temporary file whose contents is currently stored in memory */
+    private ?int $inMemoryTempFileNumber = null;
 
-    /** @var string Path of the temporary file whose contents is currently being written to */
-    private string $writeMemoryTempFilePath = '';
-
-    /**
-     * @see CachingStrategyFactory::MAX_NUM_STRINGS_PER_TEMP_FILE
-     *
-     * @var string[] Contents of the temporary file that was last read
-     */
-    private array $inMemoryTempFileContents;
+    /** @var list<string> Contents of the temporary file that was last read */
+    private array $inMemoryTempFileContents = [];
 
     /**
      * @param string $tempFolder               Temporary folder where the temporary files to store shared strings will be stored
      * @param int    $maxNumStringsPerTempFile Maximum number of strings that can be stored in one temp file
+     * @param int    $maxBytesPerTempFile      Size from which a temp file does not accept any other string
      */
-    public function __construct(string $tempFolder, int $maxNumStringsPerTempFile)
+    public function __construct(string $tempFolder, int $maxNumStringsPerTempFile, int $maxBytesPerTempFile)
     {
         $this->fileSystemHelper = new FileSystemHelper($tempFolder);
         $this->tempFolder = $this->fileSystemHelper->createFolder($tempFolder, uniqid('sharedstrings'));
 
         $this->maxNumStringsPerTempFile = $maxNumStringsPerTempFile;
+        $this->maxBytesPerTempFile = $maxBytesPerTempFile;
     }
 
     /**
      * Adds the given string to the cache.
+     * The strings must be added in the order of their indexes.
      *
      * @param string $sharedString      The string to be added to the cache
      * @param int    $sharedStringIndex Index of the shared string in the sharedStrings.xml file
      */
     public function addStringForIndex(string $sharedString, int $sharedStringIndex): void
     {
-        $tempFilePath = $this->getSharedStringTempFilePath($sharedStringIndex);
+        $tempFileNumber = \count($this->firstIndexes) - 1;
 
-        if ($this->writeMemoryTempFilePath !== $tempFilePath) {
-            if (null !== $this->tempFilePointer) {
-                fclose($this->tempFilePointer);
-            }
-            $resource = fopen($tempFilePath, 'w');
+        if (null === $this->tempFilePointer
+            || $sharedStringIndex - $this->firstIndexes[$tempFileNumber] >= $this->maxNumStringsPerTempFile
+            || $this->numBytesInTempFile >= $this->maxBytesPerTempFile
+        ) {
+            $this->closeCache();
+            $resource = fopen($this->getTempFilePath($tempFileNumber + 1), 'w');
             \assert(false !== $resource);
             $this->tempFilePointer = $resource;
-            $this->writeMemoryTempFilePath = $tempFilePath;
+            $this->firstIndexes[] = $sharedStringIndex;
+            $this->numBytesInTempFile = 0;
         }
 
         // The shared string retrieval logic expects each cell data to be on one line only
         // Encoding the line feed character allows to preserve this assumption
-        $lineFeedEncodedSharedString = $this->escapeLineFeed($sharedString);
+        $line = $this->escapeLineFeed($sharedString).PHP_EOL;
 
-        fwrite($this->tempFilePointer, $lineFeedEncodedSharedString.PHP_EOL);
+        fwrite($this->tempFilePointer, $line);
+        $this->numBytesInTempFile += \strlen($line);
     }
 
     /**
@@ -101,7 +109,6 @@ final class FileBasedStrategy implements CachingStrategyInterface
     {
         // close pointer to the last temp file that was written
         if (null !== $this->tempFilePointer) {
-            $this->writeMemoryTempFilePath = '';
             fclose($this->tempFilePointer);
             $this->tempFilePointer = null;
         }
@@ -118,31 +125,32 @@ final class FileBasedStrategy implements CachingStrategyInterface
      */
     public function getStringAtIndex(int $sharedStringIndex): string
     {
-        $tempFilePath = $this->getSharedStringTempFilePath($sharedStringIndex);
-        $indexInFile = $sharedStringIndex % $this->maxNumStringsPerTempFile;
+        $tempFileNumber = $this->getTempFileNumber($sharedStringIndex);
 
-        if ($this->readMemoryTempFilePath !== $tempFilePath) {
+        if (null === $tempFileNumber) {
+            throw new SharedStringNotFoundException("Shared string not found for index: {$sharedStringIndex}");
+        }
+
+        if ($this->inMemoryTempFileNumber !== $tempFileNumber) {
+            // Free the memory taken by the previous temp file before loading another one
+            $this->inMemoryTempFileNumber = null;
+            $this->inMemoryTempFileContents = [];
+
+            $tempFilePath = $this->getTempFilePath($tempFileNumber);
             $contents = @file_get_contents($tempFilePath);
             if (false === $contents) {
                 throw new SharedStringNotFoundException("Shared string temp file could not be read: {$tempFilePath} ; for index: {$sharedStringIndex}");
             }
-            $this->inMemoryTempFileContents = explode(PHP_EOL, $contents);
-            $this->readMemoryTempFilePath = $tempFilePath;
+
+            // Every string is followed by an end of line: there is nothing after the last one
+            $this->inMemoryTempFileContents = explode(PHP_EOL, $contents, -1);
+            $this->inMemoryTempFileNumber = $tempFileNumber;
         }
 
-        $sharedString = null;
+        $escapedSharedString = $this->inMemoryTempFileContents[$sharedStringIndex - $this->firstIndexes[$tempFileNumber]]
+            ?? throw new SharedStringNotFoundException("Shared string not found for index: {$sharedStringIndex}");
 
-        // Using isset here because it is way faster than array_key_exists...
-        if (isset($this->inMemoryTempFileContents[$indexInFile])) {
-            $escapedSharedString = $this->inMemoryTempFileContents[$indexInFile];
-            $sharedString = $this->unescapeLineFeed($escapedSharedString);
-        }
-
-        if (null === $sharedString) {
-            throw new SharedStringNotFoundException("Shared string not found for index: {$sharedStringIndex}");
-        }
-
-        return rtrim($sharedString, PHP_EOL);
+        return $this->unescapeLineFeed($escapedSharedString);
     }
 
     /**
@@ -158,17 +166,33 @@ final class FileBasedStrategy implements CachingStrategyInterface
     }
 
     /**
-     * Returns the path for the temp file that should contain the string for the given index.
+     * Returns the number of the temp file that should contain the string for the given index.
      *
      * @param int $sharedStringIndex Index of the shared string in the sharedStrings.xml file
      *
-     * @return string The temp file path for the given index
+     * @return null|int The number of the last temp file starting at or before the given index, NULL if there is none
      */
-    private function getSharedStringTempFilePath(int $sharedStringIndex): string
+    private function getTempFileNumber(int $sharedStringIndex): ?int
     {
-        $numTempFile = (int) ($sharedStringIndex / $this->maxNumStringsPerTempFile);
+        $low = 0;
+        $high = \count($this->firstIndexes);
 
-        return $this->tempFolder.\DIRECTORY_SEPARATOR.'sharedstrings'.$numTempFile;
+        // Binary search of the first temp file starting after the given index
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            if ($this->firstIndexes[$middle] <= $sharedStringIndex) {
+                $low = $middle + 1;
+            } else {
+                $high = $middle;
+            }
+        }
+
+        return 0 === $low ? null : $low - 1;
+    }
+
+    private function getTempFilePath(int $tempFileNumber): string
+    {
+        return $this->tempFolder.\DIRECTORY_SEPARATOR.'sharedstrings'.$tempFileNumber;
     }
 
     /**

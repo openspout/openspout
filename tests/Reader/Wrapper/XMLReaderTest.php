@@ -135,4 +135,61 @@ final class XMLReaderTest extends TestCase
             ['<x:test xmlns:x="foo"></x:test>'], // prefixed
         ];
     }
+
+    public function testReadNextDescendantElementShouldStopAtTheEndOfTheAncestor(): void
+    {
+        $xmlReader = (new TestUsingResource())->createXMLReaderPositionedOn('b', '<a><b>text<c><d/></c><!-- --><e>text</e></b><f/></a>');
+        $depth = $xmlReader->depth;
+
+        $names = [];
+        while ($xmlReader->readNextDescendantElement($depth)) {
+            $names[] = $xmlReader->name;
+        }
+
+        self::assertSame(['c', 'd', 'e'], $names);
+        self::assertTrue($xmlReader->isPositionedOnEndingNode('b'));
+    }
+
+    public function testReadNextDescendantElementShouldThrowAtTheEndOfTheDocument(): void
+    {
+        $xmlReader = (new TestUsingResource())->createXMLReaderPositionedOn('b', '<a><b/></a>');
+
+        // the depth of the ancestor is wrong on purpose, for the end of the document to be reached without any XML error
+        $this->expectException(XMLProcessingException::class);
+        while ($xmlReader->readNextDescendantElement(-1)) {
+            continue;
+        }
+    }
+
+    #[DataProvider('provideReadTextCases')]
+    public function testReadText(string $element, string $expectedText): void
+    {
+        $xmlReader = (new TestUsingResource())->createXMLReaderPositionedOn('t', "<a>{$element}<z/></a>");
+
+        self::assertSame($expectedText, $xmlReader->readText(\strlen($expectedText)));
+        self::assertTrue($xmlReader->read());
+        self::assertSame('z', $xmlReader->name);
+    }
+
+    public static function provideReadTextCases(): iterable
+    {
+        return [
+            'Self-closing' => ['<t/>', ''],
+            'Empty' => ['<t></t>', ''],
+            'Text' => ['<t> a </t>', ' a '],
+            'Blank text' => ["<t> \n</t>", " \n"],
+            'Entities' => ['<t>&lt;&#65;</t>', '<A'],
+            'Several nodes' => ['<t>a<!-- b --> <![CDATA[<c>]]><?d e?>f</t>', 'a <c>f'],
+            'Descendants' => ['<t>a<b>c<t>d</t></b>e</t>', 'acde'],
+        ];
+    }
+
+    public function testReadTextShouldThrowWhenTheTextIsTooLong(): void
+    {
+        $xmlReader = (new TestUsingResource())->createXMLReaderPositionedOn('t', '<a><t>ab<!-- -->c</t></a>');
+
+        $this->expectException(XMLProcessingException::class);
+        $this->expectExceptionMessage('The text of a cell is too long');
+        $xmlReader->readText(2);
+    }
 }
