@@ -701,7 +701,7 @@ final class ReaderTest extends TestCase
     public function testReadShouldFillEmptyCellsWhenDimensionsAreTooNarrow(): void
     {
         $resourcePath = (new TestUsingResource())->getGeneratedResourcePath('sheet_with_too_narrow_dimensions.xlsx');
-        copy((new TestUsingResource())->getResourcePath('sheet_with_dimensions_and_empty_cells.xlsx'), $resourcePath);
+        copy(TestUsingResource::getResourcePath('sheet_with_dimensions_and_empty_cells.xlsx'), $resourcePath);
         $zip = new ZipArchive();
         $zip->open($resourcePath);
         $zip->addFromString('xl/worksheets/sheet1.xml', <<<'XML'
