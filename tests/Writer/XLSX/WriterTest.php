@@ -1694,9 +1694,31 @@ final class WriterTest extends TestCase
 
         self::assertNotFalse($xmlContents);
         self::assertStringContainsString(
-            '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">Sheet1!$1:$1</definedName></definedNames>',
+            '<definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">\'Sheet1\'!$1:$1</definedName></definedNames>',
             $xmlContents
         );
+    }
+
+    public function testReferencesShouldQuoteSheetName(): void
+    {
+        $fileName = 'test_references_should_quote_sheet_name.xlsx';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+        $options = new Options(tempFolder: (new TestUsingResource())->getTempFolderPath());
+
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+
+        $sheet = $writer->getCurrentSheet();
+        $sheet->setName("Bob's sales 2026");
+        $sheet->setAutoFilter(new AutoFilter(0, 1, 3, 3));
+        $sheet->setPrintTitleRows('$1:$1');
+        $writer->close();
+
+        $xmlContents = file_get_contents('zip://'.$resourcePath.'#xl/workbook.xml');
+
+        self::assertNotFalse($xmlContents);
+        self::assertStringContainsString(">'Bob''s sales 2026'!\$A\$1:\$D\$3</definedName>", $xmlContents);
+        self::assertStringContainsString(">'Bob''s sales 2026'!\$1:\$1</definedName>", $xmlContents);
     }
 
     public function testAddPrintTitleRowsNotOverwriteOtherDefinedName(): void
@@ -1724,7 +1746,7 @@ final class WriterTest extends TestCase
             $xmlContents
         );
         self::assertStringContainsString(
-            '<definedName name="_xlnm.Print_Titles" localSheetId="0">Sheet1!$1:$1</definedName>',
+            '<definedName name="_xlnm.Print_Titles" localSheetId="0">\'Sheet1\'!$1:$1</definedName>',
             $xmlContents
         );
     }
