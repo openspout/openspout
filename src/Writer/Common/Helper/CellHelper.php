@@ -46,6 +46,15 @@ final class CellHelper
     }
 
     /**
+     * Quotes a sheet name for its use in a cell reference, like ['My sheet'!$A$1].
+     * The quotes are needed for names with spaces, for instance, and are always allowed.
+     */
+    public static function quoteSheetName(string $sheetName): string
+    {
+        return "'".str_replace("'", "''", $sheetName)."'";
+    }
+
+    /**
      * Returns the number with all the digits needed to read the same value again.
      * Casting a float to a string only keeps 14 of them, with the default "precision" setting.
      */
