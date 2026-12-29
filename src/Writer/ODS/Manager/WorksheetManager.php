@@ -63,16 +63,16 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
     public function getTableDatabaseRangeElementAsString(Worksheet $worksheet): string
     {
         $externalSheet = $worksheet->getExternalSheet();
-        $escapedSheetName = $this->stringsEscaper->escape($externalSheet->getName());
+        $quotedSheetName = $this->stringsEscaper->escape(CellHelper::quoteSheetName($externalSheet->getName()));
         $databaseRange = '';
 
         if (null !== $autofilter = $externalSheet->getAutoFilter()) {
             $rangeAddress = \sprintf(
-                '\'%s\'.%s%s:\'%s\'.%s%s',
-                $escapedSheetName,
+                '%s.%s%s:%s.%s%s',
+                $quotedSheetName,
                 CellHelper::getColumnLettersFromColumnIndex($autofilter->fromColumnIndex),
                 $autofilter->fromRow,
-                $escapedSheetName,
+                $quotedSheetName,
                 CellHelper::getColumnLettersFromColumnIndex($autofilter->toColumnIndex),
                 $autofilter->toRow
             );

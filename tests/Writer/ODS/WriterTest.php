@@ -739,6 +739,24 @@ final class WriterTest extends TestCase
         self::assertSame("'Sheet2'.A1:'Sheet2'.AA11", $targetRangeAddress);
     }
 
+    public function testAutoFilterShouldEscapeQuotesOfSheetName(): void
+    {
+        $fileName = 'test_autofilter_should_escape_quotes_of_sheet_name.ods';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+        $options = new Options(tempFolder: (new TestUsingResource())->getTempFolderPath());
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+        $writer->getCurrentSheet()->setName("Bob's sales");
+        $writer->getCurrentSheet()->setAutoFilter(new AutoFilter(0, 1, 3, 3));
+        $writer->close();
+
+        $xmlReader = new XMLReader();
+        $xmlReader->openFileInZip($resourcePath, 'content.xml');
+        $xmlReader->readUntilNodeFound('table:database-range');
+
+        self::assertSame("'Bob''s sales'.A1:'Bob''s sales'.D3", $xmlReader->getAttribute('table:target-range-address'));
+    }
+
     public function testWriteImageCellShouldThrowException(): void
     {
         $fileName = 'test_image_cell_throws.ods';
