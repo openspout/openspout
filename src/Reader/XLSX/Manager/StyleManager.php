@@ -51,6 +51,36 @@ class StyleManager implements StyleManagerInterface
         47 => 'mm:ss.0',  // @NOTE: ECMA spec is 'mmss.0',
     ];
 
+    /**
+     * Date formats of the East Asian versions of Excel, which are used without being described in the file.
+     * Their codes depend on the language of Excel, which is not known here: 57 is [yyyy"年"m"月"] in Chinese
+     * and [ge.m.d] in Japanese, while 34, 35, 55 and 56 are times in Chinese and dates in Japanese.
+     * So these codes show everything that the original can show.
+     *
+     * @see ECMA-376 Part 1 §18.8.30 (numFmt), lists for "zh-tw", "zh-cn", "ja-jp" and "ko-kr"
+     */
+    private const array eastAsianNumFmtIdToNumFormatMapping = [
+        27 => 'yyyy/m/d',
+        28 => 'yyyy/m/d',
+        29 => 'yyyy/m/d',
+        30 => 'yyyy/m/d',
+        31 => 'yyyy/m/d',
+        32 => 'h:mm',
+        33 => 'h:mm:ss',
+        34 => 'yyyy/m/d h:mm:ss',
+        35 => 'yyyy/m/d h:mm:ss',
+        36 => 'yyyy/m/d',
+        50 => 'yyyy/m/d',
+        51 => 'yyyy/m/d',
+        52 => 'yyyy/m/d',
+        53 => 'yyyy/m/d',
+        54 => 'yyyy/m/d',
+        55 => 'yyyy/m/d h:mm:ss',
+        56 => 'yyyy/m/d h:mm:ss',
+        57 => 'yyyy/m/d',
+        58 => 'yyyy/m/d',
+    ];
+
     /** @var string Path of the XLSX file being read */
     private readonly string $filePath;
 
@@ -120,9 +150,7 @@ class StyleManager implements StyleManagerInterface
             return self::builtinNumFmtIdToNumFormatMapping[$numFmtId];
         }
 
-        $customNumberFormats = $this->getCustomNumberFormats();
-
-        return $customNumberFormats[$numFmtId] ?? '';
+        return $this->getFormatCodeForNumFmtId($numFmtId) ?? '';
     }
 
     /**
@@ -274,7 +302,7 @@ class StyleManager implements StyleManagerInterface
         $customNumberFormats = $this->getCustomNumberFormats();
 
         // Using isset here because it is way faster than array_key_exists...
-        return $customNumberFormats[$numFmtId] ?? null;
+        return $customNumberFormats[$numFmtId] ?? self::eastAsianNumFmtIdToNumFormatMapping[$numFmtId] ?? null;
     }
 
     /**
