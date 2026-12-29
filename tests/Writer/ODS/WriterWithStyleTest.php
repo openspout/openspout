@@ -271,6 +271,25 @@ final class WriterWithStyleTest extends TestCase
         $this->assertFirstChildHasAttributeEquals('baseline', $customStyleElement, 'table-cell-properties', 'style:vertical-align');
     }
 
+    public function testAddRowShouldWriteOneVerticalAlignmentWithWrapText(): void
+    {
+        $fileName = 'test_add_row_should_write_one_vertical_alignment_with_wrap_text.ods';
+
+        $style = new Style(shouldWrapText: true, cellVerticalAlignment: CellVerticalAlignment::CENTER);
+        $dataRows = [
+            Row::fromValuesWithStyles(['ods--11'], [$style]),
+        ];
+
+        $this->writeToODSFile($dataRows, $fileName);
+
+        $styleElements = $this->getCellStyleElementsFromContentXmlFile($fileName);
+        self::assertCount(2, $styleElements, 'There should be 2 styles (default and custom)');
+
+        $customStyleElement = $styleElements[1];
+        $this->assertFirstChildHasAttributeEquals('wrap', $customStyleElement, 'table-cell-properties', 'fo:wrap-option');
+        $this->assertFirstChildHasAttributeEquals('middle', $customStyleElement, 'table-cell-properties', 'style:vertical-align');
+    }
+
     public function testAddRowShouldSupportCellStyling(): void
     {
         $fileName = 'test_add_row_should_support_cell_styling.ods';
