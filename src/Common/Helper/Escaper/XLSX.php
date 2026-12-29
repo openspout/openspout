@@ -222,10 +222,10 @@ final readonly class XLSX implements EscaperInterface
     private function escapeEscapeCharacter(string $string): string
     {
         // The last underscore can also start the next escape, as in _x0041_x0007_.
-        // A control character or noncharacter after _x005F will itself become _xHHHH_,
-        // so escape the underscore before x005F too.
+        // A control character or noncharacter will itself become _xHHHH_, and its first underscore
+        // would complete an escape: "_x0041\x07" must not become _x0041_x0007_.
         return preg_replace(
-            '/_(?=x[0-9A-Fa-f]{4}_|x005F(?:'.self::escapableControlCharactersPattern.'|\xEF\xBF\xBE|\xEF\xBF\xBF))/',
+            '/_(?=x[0-9A-Fa-f]{4}(?:_|'.self::escapableControlCharactersPattern.'|\xEF\xBF\xBE|\xEF\xBF\xBF))/',
             '_x005F_',
             $string
         );

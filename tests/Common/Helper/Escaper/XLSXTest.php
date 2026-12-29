@@ -48,6 +48,10 @@ final class XLSXTest extends TestCase
             ["_x005F\r_", '_x005F_x005F_x000D__'],
             ["_x005F\u{FFFE}", '_x005F_x005F_xFFFE_'],
             ["_x005F_x005F\x00", '_x005F_x005F_x005F_x005F_x0000_'],
+            ["_x000D\x00", '_x005F_x000D_x0000_'],
+            ["_x0000\r", '_x005F_x0000_x000D_'],
+            ["_x0041\x07", '_x005F_x0041_x0007_'],
+            ["_x00af\u{FFFF}", '_x005F_x00af_xFFFF_'],
         ];
     }
 
@@ -105,6 +109,10 @@ final class XLSXTest extends TestCase
             ['_x005F_x005F_x000D__', "_x005F\r_"],
             ['_x005F_x005F_xFFFE_', "_x005F\u{FFFE}"],
             ['_x005F_x005F_x005F_x005F_x0000_', "_x005F_x005F\x00"],
+            ['_x005F_x000D_x0000_', "_x000D\x00"],
+            ['_x005F_x0000_x000D_', "_x0000\r"],
+            ['_x005F_x0041_x0007_', "_x0041\x07"],
+            ['_x005F_x00af_xFFFF_', "_x00af\u{FFFF}"],
         ];
     }
 }
