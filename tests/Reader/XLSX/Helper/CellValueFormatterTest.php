@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OpenSpout\Reader\XLSX\Helper;
 
 use DateTimeInterface;
+use DOMDocument;
 use DOMElement;
 use DOMNodeList;
 use OpenSpout\Common\Entity\Cell\DateTimeCell;
@@ -314,26 +315,10 @@ final class CellValueFormatterTest extends TestCase
     #[DataProvider('provideFormatInlineStringCellValueCases')]
     public function testFormatInlineStringCellValue(string $value, string $expectedFormattedValue): void
     {
-        $nodeListMock = $this->createMock(DOMNodeList::class);
-        $nodeListMock
-            ->expects(self::atLeastOnce())
-            ->method('count')
-            ->willReturn(1)
-        ;
-        $nodeListMock
-            ->expects(self::atLeastOnce())
-            ->method('item')
-            ->with(0)
-            ->willReturn((object) ['nodeValue' => $value])
-        ;
-
-        $nodeMock = $this->createMock(DOMElement::class);
-        $nodeMock
-            ->expects(self::atLeastOnce())
-            ->method('getElementsByTagName')
-            ->with(CellValueFormatter::XML_NODE_INLINE_STRING_VALUE)
-            ->willReturn($nodeListMock)
-        ;
+        $document = new DOMDocument();
+        $document->loadXML('<c t="inlineStr"><is><t>'.$value.'</t><r><t>run</t></r></is></c>');
+        $node = $document->documentElement;
+        self::assertInstanceOf(DOMElement::class, $node);
 
         $formatter = new CellValueFormatter(
             new SharedStringsManager(
@@ -347,9 +332,8 @@ final class CellValueFormatterTest extends TestCase
             false,
             new Escaper\XLSX()
         );
-        $formattedValue = ReflectionHelper::callMethodOnObject($formatter, 'formatInlineStringCellValue', $nodeMock);
 
-        self::assertSame($expectedFormattedValue, $formattedValue);
+        self::assertSame($expectedFormattedValue.'run', $formatter->extractAndFormatNodeValue($node)->getValue());
     }
 
     public static function provideFormatInlineStringCellValueCases(): iterable
