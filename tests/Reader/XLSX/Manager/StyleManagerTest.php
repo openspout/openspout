@@ -86,6 +86,16 @@ final class StyleManagerTest extends TestCase
         }
     }
 
+    public function testEastAsianFormatsThatAreDatesOrTimesShouldShowBoth(): void
+    {
+        // these ids are times in "zh-tw" (and some of them in "zh-cn"), but dates in "ja-jp" and "ko-kr"
+        foreach ([34, 35, 52, 53, 55, 56] as $numFmtId) {
+            $styleManager = $this->getStyleManagerMock([[], ['applyNumberFormat' => true, 'numFmtId' => $numFmtId]]);
+
+            self::assertSame('yyyy/m/d h:mm:ss', $styleManager->getNumberFormatCode(1));
+        }
+    }
+
     public function testFormatOfTheFileShouldReplaceEastAsianDateFormat(): void
     {
         $stylesAttributes = [[], ['applyNumberFormat' => true, 'numFmtId' => 31]];

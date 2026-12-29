@@ -54,7 +54,8 @@ class StyleManager implements StyleManagerInterface
     /**
      * Date formats of the East Asian versions of Excel, which are used without being described in the file.
      * Their codes depend on the language of Excel, which is not known here: 57 is [yyyy"年"m"月"] in Chinese
-     * and [ge.m.d] in Japanese, while 34, 35, 55 and 56 are times in Chinese and dates in Japanese.
+     * and [ge.m.d] in Japanese, while 34, 35, 55 and 56 are times in Chinese and dates in Japanese,
+     * and 52 and 53 are times in Taiwan only.
      * So these codes show everything that the original can show.
      *
      * @see ECMA-376 Part 1 §18.8.30 (numFmt), lists for "zh-tw", "zh-cn", "ja-jp" and "ko-kr"
@@ -72,8 +73,8 @@ class StyleManager implements StyleManagerInterface
         36 => 'yyyy/m/d',
         50 => 'yyyy/m/d',
         51 => 'yyyy/m/d',
-        52 => 'yyyy/m/d',
-        53 => 'yyyy/m/d',
+        52 => 'yyyy/m/d h:mm:ss',
+        53 => 'yyyy/m/d h:mm:ss',
         54 => 'yyyy/m/d',
         55 => 'yyyy/m/d h:mm:ss',
         56 => 'yyyy/m/d h:mm:ss',
