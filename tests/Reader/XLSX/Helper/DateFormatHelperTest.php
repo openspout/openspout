@@ -48,6 +48,10 @@ final class DateFormatHelperTest extends TestCase
             ['_-dd/mm/yyyy_d', ' d/m/Y '],
             ['* yyyy-mm-dd', 'Y-m-d'],
             ['yyyy*dmm', 'Ym'],
+            // the character after a code can be "_" or "*" itself
+            ['*_yyyy', 'Y'],
+            ['*_dd/mm/yyyy', 'd/m/Y'],
+            ['yyyy_*dd', 'Y d'],
             ['yyyy_€mm*€', 'Y m'],
             ['yyyy\_mm\*dd', 'Y_m*d'],
             ['yyyy"_m*d"', 'Y\_\m\*\d'],

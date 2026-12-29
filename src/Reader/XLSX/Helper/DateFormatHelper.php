@@ -78,9 +78,9 @@ final readonly class DateFormatHelper
 
         // "_" leaves a space as wide as the next character, and "*" repeats the next character to fill the cell.
         // For instance, [d/m/yyyy_)] should result in [j/n/Y ] and not [j/n/Y_)]
-        $dateFormat = preg_replace(
-            ['/(?:"[^"]*"|\\\.)(*SKIP)(*FAIL)|_./u', '/(?:"[^"]*"|\\\.)(*SKIP)(*FAIL)|\*./u'],
-            [' ', ''],
+        $dateFormat = preg_replace_callback(
+            '/(?:"[^"]*"|\\\.)(*SKIP)(*FAIL)|([_*])./u',
+            static fn (array $matches): string => '_' === $matches[1] ? ' ' : '',
             $dateFormat
         );
         \assert(null !== $dateFormat);
