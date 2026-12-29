@@ -20,6 +20,7 @@ use OpenSpout\Reader\XLSX\Manager\SharedStringsCaching\MemoryLimit;
 use OpenSpout\TestUsingResource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
+use ZipArchive;
 
 /**
  * @internal
@@ -695,6 +696,39 @@ final class ReaderTest extends TestCase
             ['s1--A2', 's1--B2', 's1--C2', '', ''],
         ];
         self::assertSame($expectedRows, $allRows);
+    }
+
+    public function testReadShouldFillEmptyCellsWhenDimensionsAreTooNarrow(): void
+    {
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath('sheet_with_too_narrow_dimensions.xlsx');
+        copy((new TestUsingResource())->getResourcePath('sheet_with_dimensions_and_empty_cells.xlsx'), $resourcePath);
+        $zip = new ZipArchive();
+        $zip->open($resourcePath);
+        $zip->addFromString('xl/worksheets/sheet1.xml', <<<'XML'
+            <?xml version="1.0" encoding="UTF-8"?>
+            <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+                <dimension ref="A1:B1"/>
+                <sheetData>
+                    <row r="1"><c r="A1"><v>1</v></c><c r="E1"><v>5</v></c></row>
+                    <row r="2"><c r="A2"><v>1</v></c></row>
+                </sheetData>
+            </worksheet>
+            XML);
+        $zip->close();
+
+        $reader = new Reader();
+        $reader->open($resourcePath);
+        $allRows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $allRows[] = $row->toArray();
+            }
+
+            break;
+        }
+        $reader->close();
+
+        self::assertSame([[1, '', '', '', 5], [1, '']], $allRows);
     }
 
     public function testReadShouldSkipEmptyCellsAtTheEndIfDimensionsNotSpecified(): void
