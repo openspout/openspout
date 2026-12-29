@@ -259,7 +259,10 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
         }
 
         if ($this->options->SHOULD_USE_INLINE_STRINGS) {
-            return ' t="inlineStr"><is><t>'.$this->stringsEscaper->escape($cellValue).'</t></is></c>';
+            // Without this attribute, Excel removes the whitespace around the text
+            $xmlSpace = trim($cellValue, " \t\n") !== $cellValue ? ' xml:space="preserve"' : '';
+
+            return ' t="inlineStr"><is><t'.$xmlSpace.'>'.$this->stringsEscaper->escape($cellValue).'</t></is></c>';
         }
 
         $sharedStringId = $this->sharedStringsManager->writeString($cellValue);

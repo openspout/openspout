@@ -77,6 +77,29 @@ final class CellValueFormatterTest extends TestCase
     /**
      * @throws InvalidValueException
      */
+    #[DataProvider('provideFieldsCases')]
+    public function testFields(string $text, string $expectedValue): void
+    {
+        $numRepeatedSpacesLeft = 0;
+        $node = $this->getNode('office:value-type="string"', $text);
+
+        self::assertSame($expectedValue, (new CellValueFormatter(false, new ODS()))->extractAndFormatNodeValue($node, $numRepeatedSpacesLeft));
+    }
+
+    public static function provideFieldsCases(): iterable
+    {
+        return [
+            'date and time' => ['<text:p>Printed on <text:date>05/19/2016</text:date> at <text:time>11:29</text:time></text:p>', 'Printed on 05/19/2016 at 11:29'],
+            'document' => ['<text:p><text:title>Budget</text:title> (<text:file-name>budget.ods</text:file-name>)</text:p>', 'Budget (budget.ods)'],
+            'sheet' => ['<text:p><text:span>Total of <text:sheet-name>May</text:sheet-name></text:span></text:p>', 'Total of May'],
+            'pages' => ['<text:p><text:page-number>1</text:page-number>/<text:page-count>99</text:page-count></text:p>', '1/99'],
+            'comment' => ['<text:p>Text<office:annotation><text:p>Comment</text:p></office:annotation></text:p>', 'Text'],
+        ];
+    }
+
+    /**
+     * @throws InvalidValueException
+     */
     #[DataProvider('provideTimeCases')]
     public function testTime(string $timeValue, string $expectedValue): void
     {

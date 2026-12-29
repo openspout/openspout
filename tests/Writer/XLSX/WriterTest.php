@@ -365,6 +365,34 @@ final class WriterTest extends TestCase
         }
     }
 
+    #[DataProvider('provideAddRowShouldPreserveWhitespaceAroundInlineStringsCases')]
+    public function testAddRowShouldPreserveWhitespaceAroundInlineStrings(string $value, string $expectedXml): void
+    {
+        $fileName = 'test_add_row_should_preserve_whitespace_around_inline_strings.xlsx';
+
+        $this->writeToXLSXFile([Row::fromValues([$value])], $fileName, true);
+
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, $expectedXml);
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideAddRowShouldPreserveWhitespaceAroundInlineStringsCases(): iterable
+    {
+        yield 'leading spaces' => ['  indented', '<is><t xml:space="preserve">  indented</t></is>'];
+
+        yield 'trailing space' => ['label ', '<is><t xml:space="preserve">label </t></is>'];
+
+        yield 'leading tab' => ["\tindented", "<is><t xml:space=\"preserve\">\tindented</t></is>"];
+
+        yield 'trailing line break' => ["line\n", "<is><t xml:space=\"preserve\">line\n</t></is>"];
+
+        yield 'only spaces' => ['   ', '<is><t xml:space="preserve">   </t></is>'];
+
+        yield 'only inner spaces' => ['a  b', '<is><t>a  b</t></is>'];
+    }
+
     public function testAddRowShouldWriteGivenDataToTwoSheetsUsingInlineStrings(): void
     {
         $fileName = 'test_add_row_should_write_given_data_to_two_sheets_using_inline_strings.xlsx';
