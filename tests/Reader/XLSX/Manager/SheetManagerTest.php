@@ -290,6 +290,7 @@ final class SheetManagerTest extends TestCase
         $zip = new ZipArchive();
         $zip->open($resourcePath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
         $zip->addFromString('xl/workbook.xml', "<workbook xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets>{$sheets}</sheets></workbook>");
+        $relationships = str_replace('<Relationship ', '<Relationship Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" ', $relationships);
         $zip->addFromString('xl/_rels/workbook.xml.rels', "<Relationships>{$relationships}</Relationships>");
         foreach ($worksheets as $path => $worksheet) {
             $zip->addFromString("xl/{$path}", $worksheet);
