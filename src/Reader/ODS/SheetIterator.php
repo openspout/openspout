@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace OpenSpout\Reader\ODS;
 
-use DOMElement;
 use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Common\Helper\Escaper\ODS;
 use OpenSpout\Reader\Common\XMLProcessor;
@@ -182,19 +181,24 @@ final class SheetIterator implements SheetIteratorInterface
             }
         }
 
-        $automaticStylesNode = $this->xmlReader->expand();
-        \assert($automaticStylesNode instanceof DOMElement);
+        // The nodes are read one by one, instead of expanding the styles to a DOM element: there can be any number of them,
+        // and the memory taken by the DOM is not subject to PHP's "memory_limit".
+        $stylesDepth = $this->xmlReader->depth;
+        $hasStyles = !$this->xmlReader->isEmptyElement;
 
-        $tableStyleNodes = $automaticStylesNode->getElementsByTagNameNS(self::XML_STYLE_NAMESPACE, self::XML_NODE_STYLE_TABLE_PROPERTIES);
+        /** @var array<int, string> $styleNames Names of the styles that the current node is in, by depth */
+        $styleNames = [$stylesDepth => ''];
 
-        foreach ($tableStyleNodes as $tableStyleNode) {
-            $isSheetVisible = ('false' !== $tableStyleNode->getAttribute(self::XML_ATTRIBUTE_TABLE_DISPLAY));
+        while ($hasStyles && $this->xmlReader->readNextDescendantElement($stylesDepth)) {
+            $depth = $this->xmlReader->depth;
+            $styleNames[$depth] = (string) $this->xmlReader->getAttribute(self::XML_ATTRIBUTE_STYLE_NAME);
 
-            $parentStyleNode = $tableStyleNode->parentNode;
-            \assert($parentStyleNode instanceof DOMElement);
-            $styleName = $parentStyleNode->getAttribute(self::XML_ATTRIBUTE_STYLE_NAME);
-
-            $sheetsVisibility[$styleName] = $isSheetVisible;
+            if (self::XML_NODE_STYLE_TABLE_PROPERTIES === $this->xmlReader->localName
+                && self::XML_STYLE_NAMESPACE === $this->xmlReader->namespaceURI
+            ) {
+                $isSheetVisible = ('false' !== $this->xmlReader->getAttribute(self::XML_ATTRIBUTE_TABLE_DISPLAY));
+                $sheetsVisibility[$styleNames[$depth - 1]] = $isSheetVisible;
+            }
         }
 
         return $sheetsVisibility;

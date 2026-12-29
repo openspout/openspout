@@ -9,8 +9,9 @@ use OpenSpout\Reader\Exception\SharedStringNotFoundException;
 /**
  * This class implements the in-memory caching strategy for shared strings.
  * This strategy is used when the number of unique strings is low, compared to the memory available.
- * That number is declared by the file, which can contain many more strings: the ones that
- * don't fit in the maximum number of strings to keep in memory are cached in temporary files.
+ * That number is declared by the file, which can contain many more strings, of any length: once the maximum
+ * number of strings to keep in memory or their maximum total length is reached, the next ones are cached
+ * in temporary files.
  *
  * @internal
  */
@@ -22,18 +23,25 @@ final class InMemoryStrategy implements CachingStrategyInterface
     /** @var bool Whether the cache has been closed */
     private bool $isCacheClosed = false;
 
-    /** @var null|FileBasedStrategy Cache of the strings exceeding the maximum number of strings to keep in memory */
+    /** @var int Total length of the strings kept in memory */
+    private int $numBytesInMemory = 0;
+
+    /** @var null|FileBasedStrategy Cache of the strings exceeding the limits of the strings to keep in memory */
     private ?FileBasedStrategy $overflowCache = null;
 
     /**
      * @param int    $maxNumStringsInMemory    Maximum number of strings that can be kept in memory
+     * @param int    $maxBytesInMemory         Maximum total length of the strings that can be kept in memory
      * @param string $tempFolder               Temporary folder where the exceeding strings will be stored, if any
      * @param int    $maxNumStringsPerTempFile Maximum number of strings that can be stored in one temp file
+     * @param int    $maxBytesPerTempFile      Size from which a temp file does not accept any other string
      */
     public function __construct(
         private readonly int $maxNumStringsInMemory,
+        private readonly int $maxBytesInMemory,
         private readonly string $tempFolder,
         private readonly int $maxNumStringsPerTempFile,
+        private readonly int $maxBytesPerTempFile,
     ) {}
 
     /**
@@ -48,14 +56,21 @@ final class InMemoryStrategy implements CachingStrategyInterface
             return;
         }
 
-        if ($sharedStringIndex < $this->maxNumStringsInMemory) {
+        $numBytes = $this->numBytesInMemory + \strlen($sharedString);
+
+        // Once a string is cached in a temp file, all the next ones are: temp files need consecutive indexes
+        if (null === $this->overflowCache
+            && $sharedStringIndex < $this->maxNumStringsInMemory
+            && $numBytes <= $this->maxBytesInMemory
+        ) {
             $this->inMemoryCache[$sharedStringIndex] = $sharedString;
+            $this->numBytesInMemory = $numBytes;
 
             return;
         }
 
-        $this->overflowCache ??= new FileBasedStrategy($this->tempFolder, $this->maxNumStringsPerTempFile);
-        $this->overflowCache->addStringForIndex($sharedString, $sharedStringIndex - $this->maxNumStringsInMemory);
+        $this->overflowCache ??= new FileBasedStrategy($this->tempFolder, $this->maxNumStringsPerTempFile, $this->maxBytesPerTempFile);
+        $this->overflowCache->addStringForIndex($sharedString, $sharedStringIndex);
     }
 
     /**
@@ -79,11 +94,8 @@ final class InMemoryStrategy implements CachingStrategyInterface
      */
     public function getStringAtIndex(int $sharedStringIndex): string
     {
-        if (null !== $this->overflowCache && $sharedStringIndex >= $this->maxNumStringsInMemory) {
-            return $this->overflowCache->getStringAtIndex($sharedStringIndex - $this->maxNumStringsInMemory);
-        }
-
         return $this->inMemoryCache[$sharedStringIndex]
+            ?? $this->overflowCache?->getStringAtIndex($sharedStringIndex)
             ?? throw new SharedStringNotFoundException("Shared string not found for index: {$sharedStringIndex}");
     }
 
@@ -93,6 +105,7 @@ final class InMemoryStrategy implements CachingStrategyInterface
     public function clearCache(): void
     {
         $this->inMemoryCache = [];
+        $this->numBytesInMemory = 0;
         $this->isCacheClosed = false;
         $this->overflowCache?->clearCache();
         $this->overflowCache = null;

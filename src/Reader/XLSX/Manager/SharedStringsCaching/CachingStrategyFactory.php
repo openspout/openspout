@@ -50,6 +50,22 @@ final readonly class CachingStrategyFactory implements CachingStrategyFactoryInt
      */
     public const int MAX_NUM_STRINGS_PER_TEMP_FILE = 10000;
 
+    /**
+     * The number of strings says nothing about their length, which is chosen by the file: as the whole temporary file is
+     * loaded in memory to access one of its strings, its size must be limited too.
+     */
+    public const int MAX_BYTES_PER_TEMP_FILE = 1024 * 1024;
+
+    /**
+     * Part of the memory limit that the strings kept in memory can take: the rest is left to the application.
+     */
+    public const int MEMORY_LIMIT_DIVISOR = 8;
+
+    /**
+     * Maximum length of the strings kept in memory when the memory limit is unknown or unlimited.
+     */
+    public const int DEFAULT_MAX_BYTES_IN_MEMORY = 16 * 1024 * 1024;
+
     public function __construct(
         private MemoryLimit $memoryLimit,
     ) {}
@@ -69,11 +85,17 @@ final readonly class CachingStrategyFactory implements CachingStrategyFactoryInt
 
         // if the number of shared strings is unknown, do not use "in memory" strategy
         if (null !== $sharedStringsUniqueCount && $sharedStringsUniqueCount >= 0 && $sharedStringsUniqueCount <= $maxNumStringsInMemory) {
-            // The count comes from the file and can't be trusted: the strategy enforces the limit on the actual strings
-            return new InMemoryStrategy($maxNumStringsInMemory, $tempFolder, self::MAX_NUM_STRINGS_PER_TEMP_FILE);
+            // The count comes from the file and can't be trusted: the strategy enforces the limits on the actual strings
+            return new InMemoryStrategy(
+                $maxNumStringsInMemory,
+                $this->getMaxBytesInMemory(),
+                $tempFolder,
+                self::MAX_NUM_STRINGS_PER_TEMP_FILE,
+                self::MAX_BYTES_PER_TEMP_FILE,
+            );
         }
 
-        return new FileBasedStrategy($tempFolder, self::MAX_NUM_STRINGS_PER_TEMP_FILE);
+        return new FileBasedStrategy($tempFolder, self::MAX_NUM_STRINGS_PER_TEMP_FILE, self::MAX_BYTES_PER_TEMP_FILE);
     }
 
     /**
@@ -90,5 +112,19 @@ final readonly class CachingStrategyFactory implements CachingStrategyFactoryInt
 
         // the strings must need less memory than the amount available
         return (int) ceil($memoryAvailable / self::AMOUNT_MEMORY_NEEDED_PER_STRING_IN_KB) - 1;
+    }
+
+    /**
+     * Returns the total length of the shared strings that can safely be cached in memory, given the amount of memory available.
+     */
+    private function getMaxBytesInMemory(): int
+    {
+        $memoryAvailable = $this->memoryLimit->getMemoryLimitInKB();
+
+        if (-1 === (int) $memoryAvailable) {
+            return self::DEFAULT_MAX_BYTES_IN_MEMORY;
+        }
+
+        return (int) ($memoryAvailable * 1024 / self::MEMORY_LIMIT_DIVISOR);
     }
 }

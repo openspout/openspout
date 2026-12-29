@@ -22,7 +22,7 @@ final class InMemoryStrategyTest extends TestCase
     protected function setUp(): void
     {
         $this->tempFolder = (new TestUsingResource())->getTempFolderPath();
-        $this->strategy = new InMemoryStrategy(3, $this->tempFolder, 2);
+        $this->strategy = new InMemoryStrategy(3, 10, $this->tempFolder, 2, 100);
     }
 
     protected function tearDown(): void
@@ -51,6 +51,40 @@ final class InMemoryStrategyTest extends TestCase
 
         $this->strategy->clearCache();
 
+        self::assertSame([], $this->getTempFolderContents());
+    }
+
+    public function testShouldCacheStringsExceedingTheMaxLengthInTempFiles(): void
+    {
+        // the first 2 strings are exactly as long as allowed; the last one would fit, but comes after a string that doesn't
+        $strings = [str_repeat('a', 4), str_repeat('b', 6), 'c', ''];
+        $this->addStrings($strings);
+
+        self::assertSame(\array_slice($strings, 0, 2), ReflectionHelper::getValueOnObject($this->strategy, 'inMemoryCache'));
+        self::assertCount(1, $this->getTempFolderContents());
+        foreach ($strings as $index => $string) {
+            self::assertSame($string, $this->strategy->getStringAtIndex($index));
+        }
+    }
+
+    public function testShouldKeepStringsInOrderOnceAStringIsTooLong(): void
+    {
+        $strings = [str_repeat('a', 11), 'b', 'c'];
+        $this->addStrings($strings);
+
+        self::assertSame([], ReflectionHelper::getValueOnObject($this->strategy, 'inMemoryCache'));
+        foreach ($strings as $index => $string) {
+            self::assertSame($string, $this->strategy->getStringAtIndex($index));
+        }
+    }
+
+    public function testClearCacheShouldResetTheLengthOfTheStringsInMemory(): void
+    {
+        $this->addStrings([str_repeat('a', 10)]);
+        $this->strategy->clearCache();
+        $this->addStrings([str_repeat('b', 10)]);
+
+        self::assertSame(str_repeat('b', 10), $this->strategy->getStringAtIndex(0));
         self::assertSame([], $this->getTempFolderContents());
     }
 
