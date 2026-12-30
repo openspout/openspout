@@ -8,6 +8,11 @@ use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Hyperlink;
 use OpenSpout\Common\Entity\Row;
 use OpenSpout\TestUsingResource;
+use OpenSpout\Writer\XLSX\Options\HeaderFooter;
+use OpenSpout\Writer\XLSX\Options\PageMargin;
+use OpenSpout\Writer\XLSX\Options\PageOrientation;
+use OpenSpout\Writer\XLSX\Options\PageSetup;
+use OpenSpout\Writer\XLSX\Options\PaperSize;
 use PHPUnit\Framework\TestCase;
 use ZipArchive;
 
@@ -109,6 +114,37 @@ final class HyperlinkTest extends TestCase
             .'<hyperlink ref="B1" r:id="rId_hyperlink1" tooltip="Open website"/>'
             .'</hyperlinks>',
             (string) file_get_contents("zip://{$this->outputFilePath}#xl/worksheets/sheet1.xml")
+        );
+    }
+
+    /**
+     * @see ECMA-376 Part 1 §18.3.1.99 for the order of the elements of a worksheet
+     */
+    public function testHyperlinksAreWrittenBeforeThePageOptions(): void
+    {
+        $options = new Options(
+            tempFolder: (new TestUsingResource())->getTempFolderPath(),
+            pageMargin: new PageMargin(),
+            pageSetup: new PageSetup(PageOrientation::LANDSCAPE, PaperSize::A4),
+            headerFooter: new HeaderFooter('oddHeader'),
+        );
+        $options->mergeCells(0, 2, 1, 2);
+        $writer = new Writer($options);
+        $writer->openToFile($this->outputFilePath);
+        $writer->addRow(new Row([Cell::fromValue('website', null, null, 'https://example.com')]));
+        $writer->close();
+
+        $sheet = simplexml_load_string((string) file_get_contents("zip://{$this->outputFilePath}#xl/worksheets/sheet1.xml"));
+        self::assertNotFalse($sheet);
+
+        $elementNames = [];
+        foreach ($sheet->children() as $element) {
+            $elementNames[] = $element->getName();
+        }
+
+        self::assertSame(
+            ['dimension', 'sheetData', 'mergeCells', 'hyperlinks', 'pageMargins', 'pageSetup', 'headerFooter', 'legacyDrawing'],
+            $elementNames
         );
     }
 
