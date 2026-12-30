@@ -8,6 +8,7 @@ use OpenSpout\Common\Helper\Escaper\XLSX;
 use OpenSpout\Reader\Common\Manager\RowManager;
 use OpenSpout\Reader\Common\XMLProcessor;
 use OpenSpout\Reader\Exception\XMLProcessingException;
+use OpenSpout\Reader\Wrapper\SharedZipArchive;
 use OpenSpout\Reader\Wrapper\XMLReader;
 use OpenSpout\Reader\XLSX\Helper\CellValueFormatter;
 use OpenSpout\Reader\XLSX\Options;
@@ -97,7 +98,8 @@ final class SheetManager
         string $filePath,
         Options $options,
         SharedStringsManager $sharedStringsManager,
-        XLSX $escaper
+        XLSX $escaper,
+        private readonly SharedZipArchive $sharedZipArchive
     ) {
         $this->filePath = $filePath;
         $this->options = $options;
@@ -118,7 +120,7 @@ final class SheetManager
         $this->sheetNodes = [];
         $this->activeSheetIndex = 0; // By default, the first sheet is active
 
-        $xmlReader = new XMLReader();
+        $xmlReader = new XMLReader($this->sharedZipArchive);
         $xmlProcessor = new XMLProcessor($xmlReader);
 
         $xmlProcessor->registerCallback(self::XML_NODE_WORKBOOK_PROPERTIES, XMLProcessor::NODE_TYPE_START, [$this, 'processWorkbookPropertiesStartingNode']);
@@ -250,7 +252,7 @@ final class SheetManager
         $sheetIds = array_fill_keys(array_column($this->sheetNodes, 'id'), true);
         $sheetDataXMLFilePaths = [];
 
-        $xmlReader = new XMLReader();
+        $xmlReader = new XMLReader($this->sharedZipArchive);
         if ($xmlReader->openFileInZip($this->filePath, self::WORKBOOK_XML_RELS_FILE_PATH)) {
             while ($xmlReader->readUntilNodeFound(self::XML_NODE_RELATIONSHIP)) {
                 $sheetId = $xmlReader->getAttribute(self::XML_ATTRIBUTE_ID);
@@ -293,7 +295,7 @@ final class SheetManager
             $this->filePath,
             $sheetDataXMLFilePath,
             $this->options->SHOULD_PRESERVE_EMPTY_ROWS,
-            $xmlReader = new XMLReader(),
+            $xmlReader = new XMLReader($this->sharedZipArchive),
             new XMLProcessor($xmlReader),
             $cellValueFormatter,
             new RowManager()
@@ -314,7 +316,7 @@ final class SheetManager
 
     private function createSheetHeaderReader(string $sheetDataXMLFilePath): SheetHeaderReader
     {
-        $xmlReader = new XMLReader();
+        $xmlReader = new XMLReader($this->sharedZipArchive);
 
         return new SheetHeaderReader(
             $this->filePath,
@@ -329,7 +331,7 @@ final class SheetManager
      */
     private function readMergeCells(string $sheetDataXMLFilePath): array
     {
-        $xmlReader = new XMLReader();
+        $xmlReader = new XMLReader($this->sharedZipArchive);
         $mergeCells = (new SheetMergeCellsReader(
             $this->filePath,
             $sheetDataXMLFilePath,

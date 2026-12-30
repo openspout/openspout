@@ -27,6 +27,45 @@ final class XMLReaderTest extends TestCase
         self::assertFalse($wasOpenSuccessful);
     }
 
+    #[DataProvider('provideOpenFileInSharedZipArchiveCases')]
+    public function testOpenFileInSharedZipArchive(string $fileInsideZipPath, bool $expectedResult): void
+    {
+        $resourcePath = TestUsingResource::getResourcePath('one_sheet_with_inline_strings.xlsx');
+        $sharedZipArchive = new SharedZipArchive($resourcePath);
+        $xmlReader = new XMLReader($sharedZipArchive);
+
+        // The path is not used as long as the ZIP file is shared
+        self::assertSame($expectedResult, $xmlReader->openFileInZip('missing.xlsx', $fileInsideZipPath));
+
+        $sharedZipArchive->release();
+        self::assertSame($expectedResult, $xmlReader->openFileInZip($resourcePath, $fileInsideZipPath));
+    }
+
+    public static function provideOpenFileInSharedZipArchiveCases(): iterable
+    {
+        return [
+            'Relative path' => ['xl/worksheets/sheet1.xml', true],
+            'Absolute path' => ['/xl/worksheets/sheet1.xml', true],
+            'Missing file' => ['xl/worksheets/missing.xml', false],
+            'No path' => ['', false],
+        ];
+    }
+
+    public function testStreamOfSharedZipArchiveCanBeOpenedOnlyOnce(): void
+    {
+        $archive = (new SharedZipArchive(TestUsingResource::getResourcePath('one_sheet_with_inline_strings.xlsx')))->getArchive();
+        self::assertNotNull($archive);
+        $uri = ZipEntryStream::prepare($archive, 'xl/worksheets/sheet1.xml');
+        self::assertNotNull($uri);
+
+        $stream = fopen($uri, 'r');
+        self::assertIsResource($stream);
+        self::assertStringContainsString('<worksheet', (string) fread($stream, 1024));
+        fclose($stream);
+
+        self::assertFalse(@fopen($uri, 'r'));
+    }
+
     public function testReadShouldThrowExceptionOnError(): void
     {
         $this->expectException(XMLProcessingException::class);

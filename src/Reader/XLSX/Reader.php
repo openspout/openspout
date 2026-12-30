@@ -9,6 +9,7 @@ use OpenSpout\Common\Helper\Escaper\XLSX;
 use OpenSpout\Reader\AbstractReader;
 use OpenSpout\Reader\Exception\NoSheetsFoundException;
 use OpenSpout\Reader\Exception\ReaderException;
+use OpenSpout\Reader\Wrapper\SharedZipArchive;
 use OpenSpout\Reader\XLSX\Encryption\CompoundFile;
 use OpenSpout\Reader\XLSX\Encryption\PackageDecryptor;
 use OpenSpout\Reader\XLSX\Manager\SharedStringsCaching\CachingStrategyFactory;
@@ -25,6 +26,9 @@ use ZipArchive;
 final class Reader extends AbstractReader
 {
     private ZipArchive $zip;
+
+    /** @var SharedZipArchive Used to read the sheets: unlike, a sheet can still be read to its end once the reader is closed */
+    private SharedZipArchive $sharedZipArchive;
 
     /** @var SharedStringsManager Manages shared strings */
     private SharedStringsManager $sharedStringsManager;
@@ -105,6 +109,7 @@ final class Reader extends AbstractReader
     protected function closeReader(): void
     {
         $this->zip->close();
+        $this->sharedZipArchive->release();
         $this->sharedStringsManager->cleanup();
         $this->deleteDecryptedFile();
     }
@@ -147,12 +152,14 @@ final class Reader extends AbstractReader
             $this->sharedStringsManager->extractSharedStrings();
         }
 
+        $this->sharedZipArchive = new SharedZipArchive($zipFilePath);
         $this->sheetIterator = new SheetIterator(
             new SheetManager(
                 $zipFilePath,
                 $this->options,
                 $this->sharedStringsManager,
-                new XLSX()
+                new XLSX(),
+                $this->sharedZipArchive
             )
         );
     }

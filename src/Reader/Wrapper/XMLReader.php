@@ -18,6 +18,13 @@ final class XMLReader extends \XMLReader
     public const string ZIP_WRAPPER = 'zip://';
 
     /**
+     * @param null|SharedZipArchive $sharedZipArchive ZIP file to use as long as it is open, instead of opening it every time
+     */
+    public function __construct(
+        private readonly ?SharedZipArchive $sharedZipArchive = null
+    ) {}
+
+    /**
      * Opens the XML Reader to read a file located inside a ZIP file.
      *
      * @param string $zipFilePath       Path to the ZIP file
@@ -27,15 +34,17 @@ final class XMLReader extends \XMLReader
      */
     public function openFileInZip(string $zipFilePath, string $fileInsideZipPath): bool
     {
-        $realPathURI = $this->getRealPathURIForFileInZip($zipFilePath, $fileInsideZipPath);
+        $archive = $this->sharedZipArchive?->getArchive();
+        if (null !== $archive) {
+            $uri = ZipEntryStream::prepare($archive, ltrim($fileInsideZipPath, '/'));
+        } else {
+            $realPathURI = $this->getRealPathURIForFileInZip($zipFilePath, $fileInsideZipPath);
+            $uri = $this->fileExistsWithinZip($realPathURI) ? $realPathURI : null;
+        }
 
         // We need to check first that the file we are trying to read really exist because:
         //  - PHP emits a warning when trying to open a file that does not exist.
-        if ($this->fileExistsWithinZip($realPathURI)) {
-            return $this->open($realPathURI, null, LIBXML_NONET);
-        }
-
-        return false;
+        return null !== $uri && $this->open($uri, null, LIBXML_NONET);
     }
 
     /**
