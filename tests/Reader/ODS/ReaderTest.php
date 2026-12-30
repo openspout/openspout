@@ -299,6 +299,8 @@ final class ReaderTest extends TestCase
             self::markTestSkipped('test not compatible with code coverage');
         }
 
+        memory_reset_peak_usage();
+        $initialMemory = memory_get_usage();
         $startTime = microtime(true);
 
         $fileName = 'attack_quadratic_blowup.ods';
@@ -314,8 +316,8 @@ final class ReaderTest extends TestCase
         $duration = microtime(true) - $startTime;
         self::assertLessThan(10, $duration, 'Entities should not be expanded and therefore take more than 10 seconds to be parsed.');
 
-        $expectedMaxMemoryUsage = 48 * 1024 * 1024;
-        self::assertLessThan($expectedMaxMemoryUsage, memory_get_peak_usage(true), 'Entities should not be expanded and therefore consume all the memory.');
+        // The memory of the whole process depends on the tests which ran before, and on the code coverage
+        self::assertLessThan(2 * 1024 * 1024, memory_get_peak_usage() - $initialMemory, 'Entities should not be expanded and therefore consume all the memory.');
     }
 
     public function testReadShouldCapNumberColumnsRepeatedToMaxColumns(): void
