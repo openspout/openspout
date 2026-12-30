@@ -195,7 +195,7 @@ final readonly class StyleManager extends CommonStyleManager
     private static function buildCollapsedColumnMap(Sheet $sheet): array
     {
         $collapsedColumns = [];
-        foreach ((new ColumnAttributesResolver())->resolve($sheet) as $resolvedColumn) {
+        foreach ((new ColumnAttributesResolver())->resolve($sheet, []) as $resolvedColumn) {
             if (true !== $resolvedColumn->hidden && true !== $resolvedColumn->collapsed) {
                 continue;
             }

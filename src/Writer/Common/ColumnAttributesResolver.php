@@ -17,11 +17,12 @@ use OpenSpout\Writer\Common\Entity\Sheet;
 final readonly class ColumnAttributesResolver
 {
     /**
+     * @param list<ColumnWidth> $widths Widths to use, as they may come from the sheet or from the options
+     *
      * @return list<ResolvedColumn>
      */
-    public function resolve(Sheet $sheet): array
+    public function resolve(Sheet $sheet, array $widths): array
     {
-        $widths = $sheet->getColumnWidths();
         $hiddens = $sheet->getColumnHiddens();
         $collapseds = $sheet->getColumnCollapseds();
         $levels = $sheet->getColumnOutlineLevels();

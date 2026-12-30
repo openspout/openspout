@@ -10,6 +10,7 @@ use OpenSpout\Writer\Common\Entity\Sheet;
 use OpenSpout\Writer\Exception\InvalidSheetNameException;
 use OpenSpout\Writer\Exception\WriterNotOpenedException;
 use OpenSpout\Writer\XLSX\Entity\SheetView;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -442,6 +443,90 @@ final class SheetTest extends TestCase
 
         self::assertNotFalse($xmlContents);
         self::assertStringContainsString('<col min="1" max="3" hidden="true"/>', $xmlContents, 'Adjacent hidden columns should coalesce into a single range');
+    }
+
+    /**
+     * @param callable(Options, Sheet): void $setUp
+     */
+    #[DataProvider('provideWritesTheWidthsOfColumnsInVariousScenariosCases')]
+    public function testWritesTheWidthsOfColumnsInVariousScenarios(callable $setUp, string $expectedCols): void
+    {
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath('test_column_widths_scenarios.xlsx');
+
+        $options = new Options(tempFolder: (new TestUsingResource())->getTempFolderPath());
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+        $setUp($options, $writer->getCurrentSheet());
+        $writer->addRow(Row::fromValues(['a', 'b', 'c', 'd', 'e']));
+        $writer->close();
+
+        $xmlContents = file_get_contents('zip://'.$resourcePath.'#xl/worksheets/sheet1.xml');
+
+        self::assertNotFalse($xmlContents);
+        self::assertStringContainsString($expectedCols.'<sheetData>', $xmlContents);
+    }
+
+    /**
+     * @return iterable<string, array{callable(Options, Sheet): void, string}>
+     */
+    public static function provideWritesTheWidthsOfColumnsInVariousScenariosCases(): iterable
+    {
+        yield 'widths of the options are kept when a column is hidden' => [
+            static function (Options $options, Sheet $sheet): void {
+                $options->setColumnWidthForRange(30, 1, 3);
+                $sheet->setColumnHidden(true, 2);
+            },
+            '<cols>'
+            .'<col min="1" max="1" width="30" customWidth="true"/>'
+            .'<col min="2" max="2" width="30" customWidth="true" hidden="true"/>'
+            .'<col min="3" max="3" width="30" customWidth="true"/>'
+            .'</cols>',
+        ];
+
+        yield 'widths of the options are kept when a column is grouped' => [
+            static function (Options $options, Sheet $sheet): void {
+                $options->setColumnWidth(30, 1);
+                $sheet->setColumnOutlineLevel(1, 3);
+            },
+            '<cols>'
+            .'<col min="1" max="1" width="30" customWidth="true"/>'
+            .'<col min="3" max="3" outlineLevel="1"/>'
+            .'</cols>',
+        ];
+
+        yield 'widths of the sheet replace those of the options when a column is hidden' => [
+            static function (Options $options, Sheet $sheet): void {
+                $options->setColumnWidthForRange(30, 1, 3);
+                $sheet->setColumnWidth(50, 1);
+                $sheet->setColumnHidden(true, 2);
+            },
+            '<cols>'
+            .'<col min="1" max="1" width="50" customWidth="true"/>'
+            .'<col min="2" max="2" hidden="true"/>'
+            .'</cols>',
+        ];
+
+        $expectedColsWithoutOverlap = '<cols>'
+            .'<col min="1" max="1" width="30" customWidth="true"/>'
+            .'<col min="2" max="2" width="10" customWidth="true"/>'
+            .'<col min="3" max="5" width="30" customWidth="true"/>'
+            .'</cols>';
+
+        yield 'overlapping widths of the options are split' => [
+            static function (Options $options, Sheet $sheet): void {
+                $options->setColumnWidthForRange(30, 1, 5);
+                $options->setColumnWidth(10, 2);
+            },
+            $expectedColsWithoutOverlap,
+        ];
+
+        yield 'overlapping widths of the sheet are split' => [
+            static function (Options $options, Sheet $sheet): void {
+                $sheet->setColumnWidthForRange(30, 1, 5);
+                $sheet->setColumnWidth(10, 2);
+            },
+            $expectedColsWithoutOverlap,
+        ];
     }
 
     public function testCanWriteAFormula(): void

@@ -656,39 +656,12 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
      */
     private function getXMLFragmentForColumnWidths(Options $options, Sheet $sheet): string
     {
-        $hasVisibilityAttributes = [] !== $sheet->getColumnHiddens()
-            || [] !== $sheet->getColumnCollapseds()
-            || [] !== $sheet->getColumnOutlineLevels();
-
-        if ($hasVisibilityAttributes) {
-            return $this->getXMLFragmentForResolvedColumns($sheet);
-        }
-
-        if ([] !== $sheet->getColumnWidths()) {
-            $widths = $sheet->getColumnWidths();
-        } elseif ([] !== $options->getColumnWidths()) {
+        $widths = $sheet->getColumnWidths();
+        if ([] === $widths) {
             $widths = $options->getColumnWidths();
-        } else {
-            return '';
         }
 
-        $xml = '<cols>';
-
-        foreach ($widths as $columnWidth) {
-            $xml .= '<col min="'.$columnWidth->start.'" max="'.$columnWidth->end.'" width="'.$columnWidth->width.'" customWidth="true"/>';
-        }
-        $xml .= '</cols>';
-
-        return $xml;
-    }
-
-    /**
-     * Construct column xml combining width, hidden, collapsed and outline-level
-     * attributes into coalesced "<col>" ranges.
-     */
-    private function getXMLFragmentForResolvedColumns(Sheet $sheet): string
-    {
-        $resolvedColumns = (new ColumnAttributesResolver())->resolve($sheet);
+        $resolvedColumns = (new ColumnAttributesResolver())->resolve($sheet, $widths);
         if ([] === $resolvedColumns) {
             return '';
         }
