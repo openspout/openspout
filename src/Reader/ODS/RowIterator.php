@@ -39,6 +39,7 @@ final class RowIterator implements RowIteratorInterface
      */
     public const string XML_ATTRIBUTE_NUM_ROWS_REPEATED = 'table:number-rows-repeated';
     public const string XML_ATTRIBUTE_NUM_COLUMNS_REPEATED = 'table:number-columns-repeated';
+    public const string XML_ATTRIBUTE_VISIBILITY = 'table:visibility';
 
     private readonly Options $options;
 
@@ -223,6 +224,11 @@ final class RowIterator implements RowIteratorInterface
         $this->lastProcessedCell = null;
         $this->numColumnsRepeated = 1;
         $this->numRowsRepeated = $this->getNumRowsRepeatedForCurrentNode($xmlReader);
+
+        // Rows are hidden either by the user ("collapse") or by a filter ("filter")
+        $this->currentlyProcessedRow = $this->currentlyProcessedRow->withHidden(
+            \in_array($xmlReader->getAttribute(self::XML_ATTRIBUTE_VISIBILITY), ['collapse', 'filter'], true)
+        );
 
         return XMLProcessor::PROCESSING_CONTINUE;
     }
