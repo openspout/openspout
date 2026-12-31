@@ -28,8 +28,12 @@ use ReflectionHelper;
 final class CellValueFormatterTest extends TestCase
 {
     #[DataProvider('provideExcelDateCases')]
-    public function testExcelDate(bool $shouldUse1904Dates, float|int|string $nodeValue, ?string $expectedDateAsString): void
-    {
+    public function testExcelDate(
+        bool $shouldUse1904Dates,
+        float|int|string $nodeValue,
+        ?string $expectedDateAsString,
+        string $timeZone = 'UTC'
+    ): void {
         $nodeListMock = $this->createMock(DOMNodeList::class);
 
         $nodeListMock
@@ -89,7 +93,14 @@ final class CellValueFormatterTest extends TestCase
             new Escaper\XLSX()
         );
 
-        $result = $formatter->extractAndFormatNodeValue($nodeMock);
+        $previousTimeZone = date_default_timezone_get();
+        date_default_timezone_set($timeZone);
+
+        try {
+            $result = $formatter->extractAndFormatNodeValue($nodeMock);
+        } finally {
+            date_default_timezone_set($previousTimeZone);
+        }
 
         if (null === $expectedDateAsString) {
             // out-of-range timestamps are not valid dates: they are returned as error cells
@@ -122,6 +133,9 @@ final class CellValueFormatterTest extends TestCase
             [false, 0.99999, '1899-12-30 23:59:59'],
             [false, 1, '1899-12-31 00:00:00'],
             [false, '3687.4207639', '1910-02-03 10:05:54'],
+            // April 24, 2026 starts at 01:00 in Cairo
+            [false, 46136.5, '2026-04-24 12:00:00', 'Africa/Cairo'],
+            [false, 46135.9999999, '2026-04-24 01:00:00', 'Africa/Cairo'],
 
             // 1904 calendar
             [true, 2225.4207639, '1910-02-03 10:05:54'],

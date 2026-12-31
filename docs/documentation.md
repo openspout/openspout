@@ -509,6 +509,31 @@ For ODS, hidden rows are written with `table:visibility="collapse"`. Note that O
 **outline-level grouping is not yet supported**: outline levels are ignored for ODS
 output, and so is the collapsed flag, as it only describes the state of a group.
 
+The readers set these attributes too. For example, to skip the rows that are hidden,
+whether by hand, by a filter or by a collapsed group:
+
+```php
+use OpenSpout\Reader\XLSX\Reader;
+
+$reader = new Reader();
+$reader->open('/tmp/file.xlsx');
+
+foreach ($reader->getSheetIterator() as $sheet) {
+    foreach ($sheet->getRowIterator() as $row) {
+        if ($row->hidden) {
+            continue;
+        }
+
+        // ...
+    }
+}
+
+$reader->close();
+```
+
+The ODS reader only sets the hidden attribute. The XLSX reader does not read the
+attributes of empty rows that have no end tag (`<row hidden="1"/>`).
+
 ## Cell merging
 
 Cell can be merged with the XLSX writers:

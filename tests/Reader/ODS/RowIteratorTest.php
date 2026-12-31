@@ -170,6 +170,41 @@ final class RowIteratorTest extends TestCase
         ];
     }
 
+    #[DataProvider('provideShouldReadWhetherTheRowIsHiddenCases')]
+    public function testShouldReadWhetherTheRowIsHidden(string $attributes, bool $expectedHidden): void
+    {
+        $cell = '<table:table-cell office:value-type="float" office:value="1"/>';
+        $resourcePath = $this->createSpreadsheetWithRows([
+            "<table:table-row{$attributes}>{$cell}</table:table-row>",
+            "<table:table-row>{$cell}</table:table-row>",
+            "<table:table-row{$attributes}><table:table-cell/></table:table-row>",
+            "<table:table-row>{$cell}</table:table-row>",
+        ]);
+
+        $hidden = [];
+        $reader = new Reader();
+        $reader->open($resourcePath);
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                self::assertSame([1], $row->toArray());
+                $hidden[] = $row->hidden;
+            }
+        }
+        $reader->close();
+
+        self::assertSame([$expectedHidden, false, false], $hidden);
+    }
+
+    public static function provideShouldReadWhetherTheRowIsHiddenCases(): iterable
+    {
+        return [
+            'No visibility' => ['', false],
+            'Visible' => [' table:visibility="visible"', false],
+            'Hidden by the user' => [' table:visibility="collapse"', true],
+            'Hidden by a filter' => [' table:visibility="filter"', true],
+        ];
+    }
+
     /**
      * The data providers must not hold long strings, as they stay in memory while running the other tests.
      */
@@ -208,15 +243,29 @@ final class RowIteratorTest extends TestCase
      */
     private function createSpreadsheet(array $cells, array $styles = [], array $activeSheetName = []): string
     {
+        return $this->createSpreadsheetWithRows(
+            ['<table:table-row>', ...$cells, '<table:table-cell office:value-type="float" office:value="42"/></table:table-row>'],
+            $styles,
+            $activeSheetName
+        );
+    }
+
+    /**
+     * @param list<string> $rows
+     * @param list<string> $styles
+     * @param list<string> $activeSheetName
+     */
+    private function createSpreadsheetWithRows(array $rows, array $styles = [], array $activeSheetName = []): string
+    {
         $namespaces = self::NAMESPACES;
 
         return (new TestUsingResource())->createZipFile('row_iterator.ods', [
             'content.xml' => [
                 "<office:document-content {$namespaces}><office:automatic-styles>",
                 ...$styles,
-                '</office:automatic-styles><office:body><office:spreadsheet><table:table table:name="a"><table:table-row>',
-                ...$cells,
-                '<table:table-cell office:value-type="float" office:value="42"/></table:table-row></table:table></office:spreadsheet></office:body></office:document-content>',
+                '</office:automatic-styles><office:body><office:spreadsheet><table:table table:name="a">',
+                ...$rows,
+                '</table:table></office:spreadsheet></office:body></office:document-content>',
             ],
             'settings.xml' => [
                 "<office:document-settings {$namespaces}><config:config-item config:name=\"ActiveTable\">",

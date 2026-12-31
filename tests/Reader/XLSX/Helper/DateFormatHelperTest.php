@@ -59,6 +59,9 @@ final class DateFormatHelperTest extends TestCase
             ['h:mm\h AM/PM', 'g:i\h A'],
             ['h:mm "h" AM/PM', 'g:i \h A'],
             ['hh:mm "AM/PM"', 'H:i \A\M\/\P\M'],
+            // Brackets that are never closed are kept, and empty ones don't hide the next ones
+            ['[$-409]d[[', 'j[['],
+            ['[]d[$-409]', '[]j'],
             // "aaa" and "aaaa" are the day of the week
             ['aaa', 'D'],
             ['aaaa', 'l'],
@@ -103,5 +106,14 @@ final class DateFormatHelperTest extends TestCase
             ['"m" ss', '\m s'],
             ['"m"ss"s"', '\ms\s'],
         ];
+    }
+
+    public function testUnclosedBracketsShouldNotTakeQuadraticTime(): void
+    {
+        $brackets = str_repeat('[', 200_000);
+
+        $start = microtime(true);
+        self::assertSame('j'.$brackets, DateFormatHelper::toPHPDateFormat('d'.$brackets));
+        self::assertLessThan(1, microtime(true) - $start);
     }
 }

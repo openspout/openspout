@@ -115,9 +115,12 @@ final readonly class Row
      */
     public function toArray(): array
     {
-        return array_map(static function (Cell $cell): array|bool|DateInterval|DateTimeInterface|float|int|string|null {
-            return $cell->getValue();
-        }, $this->cells);
+        $values = [];
+        foreach ($this->cells as $key => $cell) {
+            $values[$key] = $cell->getValue();
+        }
+
+        return $values;
     }
 
     public function isEmpty(): bool
