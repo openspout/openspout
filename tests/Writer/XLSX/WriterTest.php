@@ -750,6 +750,29 @@ final class WriterTest extends TestCase
         $this->assertSharedStringWasWritten($fileName, "c_x000D_\nd");
     }
 
+    public function testStringStartingWithAnEqualsSignIsReadBackAsText(): void
+    {
+        $row = Row::fromValues(['=SKU-07'], detectFormulas: false);
+
+        foreach ([true, false] as $shouldUseInlineStrings) {
+            $fileName = 'test_literal_equals_sign_'.($shouldUseInlineStrings ? 'inline' : 'shared').'.xlsx';
+            $this->writeToXLSXFile([$row], $fileName, $shouldUseInlineStrings);
+
+            $reader = new Reader();
+            $reader->open((new TestUsingResource())->getGeneratedResourcePath($fileName));
+            $cell = null;
+            foreach ($reader->getSheetIterator() as $sheet) {
+                foreach ($sheet->getRowIterator() as $readRow) {
+                    $cell = $readRow->cells[0];
+                }
+            }
+            $reader->close();
+
+            self::assertInstanceOf(Cell\StringCell::class, $cell);
+            self::assertSame('=SKU-07', $cell->getValue());
+        }
+    }
+
     public function testCarriageReturnsSurviveWritingAndReading(): void
     {
         $values = ["a\rb", "c\r\nd", "e\nf", '_x000D_'];
