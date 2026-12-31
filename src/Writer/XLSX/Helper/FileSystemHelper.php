@@ -565,26 +565,35 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
         $xml .= '>';
 
         if (null !== $headerFooter->oddHeader) {
-            $xml .= "<oddHeader>{$headerFooter->oddHeader}</oddHeader>";
+            $xml .= '<oddHeader>'.$this->escapeHeaderFooterText($headerFooter->oddHeader).'</oddHeader>';
         }
 
         if (null !== $headerFooter->oddFooter) {
-            $xml .= "<oddFooter>{$headerFooter->oddFooter}</oddFooter>";
+            $xml .= '<oddFooter>'.$this->escapeHeaderFooterText($headerFooter->oddFooter).'</oddFooter>';
         }
 
         if ($headerFooter->differentOddEven) {
             if (null !== $headerFooter->evenHeader) {
-                $xml .= "<evenHeader>{$headerFooter->evenHeader}</evenHeader>";
+                $xml .= '<evenHeader>'.$this->escapeHeaderFooterText($headerFooter->evenHeader).'</evenHeader>';
             }
 
             if (null !== $headerFooter->evenFooter) {
-                $xml .= "<evenFooter>{$headerFooter->evenFooter}</evenFooter>";
+                $xml .= '<evenFooter>'.$this->escapeHeaderFooterText($headerFooter->evenFooter).'</evenFooter>';
             }
         }
 
         $xml .= '</headerFooter>';
 
         fwrite($targetResource, $xml);
+    }
+
+    /**
+     * The codes of a header or footer start with "&", as in "Page &P of &N".
+     * Entities are kept as they are: this text used to be written without escaping, so callers may already escape it.
+     */
+    private function escapeHeaderFooterText(string $text): string
+    {
+        return htmlspecialchars($text, ENT_NOQUOTES | ENT_XML1, 'UTF-8', false);
     }
 
     /**

@@ -1604,6 +1604,46 @@ final class WriterTest extends TestCase
         );
     }
 
+    #[DataProvider('provideHeaderFooterTextIsWrittenAsValidXmlCases')]
+    public function testHeaderFooterTextIsWrittenAsValidXml(string $text, string $expectedText): void
+    {
+        $fileName = 'test_header_footer_escaping.xlsx';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+        $writer = new Writer(new Options(
+            tempFolder: (new TestUsingResource())->getTempFolderPath(),
+            headerFooter: new HeaderFooter($text, $text, $text, $text, true),
+        ));
+        $writer->openToFile($resourcePath);
+        $writer->addRow(Row::fromValues(['something']));
+        $writer->close();
+
+        $xmlContents = file_get_contents('zip://'.$resourcePath.'#xl/worksheets/sheet1.xml');
+        self::assertNotFalse($xmlContents);
+
+        $document = new DOMDocument();
+        self::assertTrue($document->loadXML($xmlContents));
+        foreach (['oddHeader', 'oddFooter', 'evenHeader', 'evenFooter'] as $tagName) {
+            self::assertSame($expectedText, $document->getElementsByTagName($tagName)->item(0)?->textContent);
+        }
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function provideHeaderFooterTextIsWrittenAsValidXmlCases(): iterable
+    {
+        yield 'codes' => ['&L&"Arial,Bold"&A&RPage &P of &N', '&L&"Arial,Bold"&A&RPage &P of &N'];
+
+        yield 'literal ampersand and tags' => ['R&&D <draft>', 'R&&D <draft>'];
+
+        yield 'text escaped by the caller' => [
+            '&amp;L&amp;&quot;Arial,Bold&quot;&amp;A&amp;RR&amp;&amp;D &lt;draft&gt;',
+            '&L&"Arial,Bold"&A&RR&&D <draft>',
+        ];
+
+        yield 'HTML entity unknown in XML' => ['&copy;', '&copy;'];
+    }
+
     public function testAddHeaderFooterDifferentOddEvenWithoutArgument(): void
     {
         $fileName = 'test_header_footer.xlsx';

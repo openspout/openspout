@@ -596,6 +596,13 @@ $writer = new Writer(new Options(
 ));
 ```
 
+The texts can contain the codes of Excel, such as `&L`, `&C` and `&R` for the left, center and right sections, `&P` for
+the page number and `&N` for the number of pages. Write `&&` for an ampersand:
+
+```php
+new HeaderFooter(oddFooter: '&LR&&D report&RPage &P of &N');
+```
+
 ## Styling
 
 ### Available styles
