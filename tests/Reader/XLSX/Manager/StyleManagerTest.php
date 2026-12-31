@@ -139,7 +139,24 @@ final class StyleManagerTest extends TestCase
             ['\ma\yb\e', false],
             ['[Red]foo;', false],
             ['foo "mm/dd/yy"', false],
+            // Brackets that are never closed are not removed, but the ones on the next lines still are
+            ['[d', true],
+            ['[[d\]', true],
+            ["[[\n[d]0", false],
+            ["[[\n[d]0d", true],
         ];
+    }
+
+    public function testUnclosedBracketsShouldNotTakeQuadraticTime(): void
+    {
+        $styleManager = $this->getStyleManagerMock(
+            [[], ['applyNumberFormat' => true, 'numFmtId' => 165]],
+            [165 => str_repeat('[', 100_000).'\]']
+        );
+
+        $start = microtime(true);
+        self::assertFalse($styleManager->shouldFormatNumericValueAsDate(1));
+        self::assertLessThan(1, microtime(true) - $start);
     }
 
     public function testShouldFormatScientificNotationAsDate(): void

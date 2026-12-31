@@ -311,7 +311,9 @@ class StyleManager implements StyleManagerInterface
         }
 
         // Remove extra formatting (what's between [ ], the brackets should not be preceded by a "\")
-        $pattern = '((?<!\\\)\[.+?(?<!\\\)\])';
+        // When a bracket is never closed, the ones after it on the same line aren't either: they are skipped,
+        // as looking for the end of each of them takes a time proportional to the square of the length.
+        $pattern = '((?<!\\\)\[(?:.+?(?<!\\\)\]|.*+(*SKIP)(*FAIL)))';
         $formatCode = preg_replace($pattern, '', $formatCode);
         \assert(null !== $formatCode);
 
