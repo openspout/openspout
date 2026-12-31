@@ -6,6 +6,7 @@ namespace OpenSpout\Reader\XLSX;
 
 use OpenSpout\Common\Entity\Cell;
 use OpenSpout\Common\Entity\Cell\FormulaCell;
+use OpenSpout\Common\Entity\Row;
 use OpenSpout\Reader\Exception\XMLProcessingException;
 use OpenSpout\TestUsingResource;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -70,6 +71,53 @@ final class RowIteratorTest extends TestCase
             'Only the first one' => ['<c><f>1</f><f>2</f><v>1</v></c>', '=1', 1],
             'With an inline string' => ['<c t="inlineStr"><f>A1</f><is><t>a</t></is></c>', '=A1', 'a'],
         ];
+    }
+
+    #[DataProvider('provideShouldReadTheAttributesOfTheRowCases')]
+    public function testShouldReadTheAttributesOfTheRow(string $attributes, int $expectedOutlineLevel, bool $expectedHidden, bool $expectedCollapsed): void
+    {
+        $resourcePath = $this->createSpreadsheetWithRows(["<row{$attributes}><c><v>1</v></c></row>", '<row><c><v>2</v></c></row>']);
+
+        [$row, $nextRow] = $this->readRows($resourcePath);
+
+        self::assertSame([1], $row->toArray());
+        self::assertSame($expectedOutlineLevel, $row->outlineLevel);
+        self::assertSame($expectedHidden, $row->hidden);
+        self::assertSame($expectedCollapsed, $row->collapsed);
+        self::assertEquals(Row::fromValues([2]), $nextRow);
+    }
+
+    public static function provideShouldReadTheAttributesOfTheRowCases(): iterable
+    {
+        return [
+            'None' => ['', 0, false, false],
+            'Hidden' => [' hidden="1"', 0, true, false],
+            'Hidden, as a word' => [' hidden="true"', 0, true, false],
+            'Not hidden' => [' hidden="0"', 0, false, false],
+            'Not hidden, as a word' => [' hidden="false"', 0, false, false],
+            'Collapsed' => [' collapsed="1"', 0, false, true],
+            'Outline level' => [' outlineLevel="7"', 7, false, false],
+            'Outline level above the maximum' => [' outlineLevel="8"', 7, false, false],
+            'Negative outline level' => [' outlineLevel="-1"', 0, false, false],
+            'All of them' => [' outlineLevel="2" hidden="1" collapsed="1"', 2, true, true],
+        ];
+    }
+
+    public function testShouldNotReadTheAttributesOfASkippedRow(): void
+    {
+        $resourcePath = $this->createSpreadsheetWithRows(['<row outlineLevel="1" hidden="1" collapsed="1"></row>', '<row><c><v>1</v></c></row>']);
+
+        self::assertEquals([Row::fromValues([1])], $this->readRows($resourcePath));
+    }
+
+    public function testShouldReadTheAttributesOfPreservedEmptyRows(): void
+    {
+        $resourcePath = $this->createSpreadsheetWithRows(['<row r="1" hidden="1"></row>', '<row r="3"><c><v>1</v></c></row>']);
+
+        [$hiddenRow, $missingRow] = $this->readRows($resourcePath, new Options(SHOULD_PRESERVE_EMPTY_ROWS: true));
+
+        self::assertEquals(new Row([], hidden: true), $hiddenRow);
+        self::assertEquals(new Row([]), $missingRow);
     }
 
     #[DataProvider('provideShouldAcceptCellsOfTheMaxLengthCases')]
@@ -166,9 +214,35 @@ final class RowIteratorTest extends TestCase
     }
 
     /**
+     * @return list<Row>
+     */
+    private function readRows(string $resourcePath, ?Options $options = null): array
+    {
+        $rows = [];
+        $reader = new Reader($options);
+        $reader->open($resourcePath);
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $rows[] = $row;
+            }
+        }
+        $reader->close();
+
+        return $rows;
+    }
+
+    /**
      * @param list<string> $cells Written one by one, as they can be too long to be joined in memory
      */
     private function createSpreadsheet(array $cells): string
+    {
+        return $this->createSpreadsheetWithRows(['<row>', ...$cells, '</row>']);
+    }
+
+    /**
+     * @param list<string> $rows
+     */
+    private function createSpreadsheetWithRows(array $rows): string
     {
         $relationships = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
         $main = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -176,7 +250,7 @@ final class RowIteratorTest extends TestCase
         return (new TestUsingResource())->createZipFile('row_iterator.xlsx', [
             'xl/workbook.xml' => ["<workbook xmlns=\"{$main}\" xmlns:r=\"{$relationships}\"><sheets><sheet name=\"a\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>"],
             'xl/_rels/workbook.xml.rels' => ["<Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"{$relationships}/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>"],
-            'xl/worksheets/sheet1.xml' => ["<worksheet xmlns=\"{$main}\"><sheetData><row>", ...$cells, '</row></sheetData></worksheet>'],
+            'xl/worksheets/sheet1.xml' => ["<worksheet xmlns=\"{$main}\"><sheetData>", ...$rows, '</sheetData></worksheet>'],
         ]);
     }
 }

@@ -463,17 +463,18 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
                 fwrite($worksheetFilePointer, $validationString);
             }
 
-            $this->getXMLFragmentForPageMargin($worksheetFilePointer, $options);
-
-            $this->getXMLFragmentForPageSetup($worksheetFilePointer, $options);
-
-            $this->getXMLFragmentForHeaderFooter($worksheetFilePointer, $options);
-
+            // the schema requires hyperlinks to come before the page options
             if ($hyperlinkManager->hasHyperlinks($worksheet)) {
                 fwrite($worksheetFilePointer, '<hyperlinks>');
                 $this->copyFileContentsToTarget($hyperlinkManager->getHyperlinksFilePath($worksheet), $worksheetFilePointer);
                 fwrite($worksheetFilePointer, '</hyperlinks>');
             }
+
+            $this->getXMLFragmentForPageMargin($worksheetFilePointer, $options);
+
+            $this->getXMLFragmentForPageSetup($worksheetFilePointer, $options);
+
+            $this->getXMLFragmentForHeaderFooter($worksheetFilePointer, $options);
 
             if ($imageManager->hasImages($worksheet)) {
                 fwrite($worksheetFilePointer, '<drawing r:id="rIdDrawing1"/>');
