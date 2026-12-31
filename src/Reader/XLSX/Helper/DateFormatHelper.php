@@ -74,8 +74,9 @@ final readonly class DateFormatHelper
         );
         \assert(null !== $dateFormat);
 
-        // Remove the text portion of the format at the end of it (starting with ";")
-        $dateFormat = preg_replace('/^([^;]*).*/', '$1', $dateFormat);
+        // Keep the first section. A semicolon can also be literal text or the
+        // character whose width or repetition is specified by "_" or "*".
+        $dateFormat = preg_replace('/(?:"[^"]*"|\\\.|[_*].)(*SKIP)(*FAIL)|;.*/s', '', $dateFormat);
         \assert(null !== $dateFormat);
 
         // "_" leaves a space as wide as the next character, and "*" repeats the next character to fill the cell.
