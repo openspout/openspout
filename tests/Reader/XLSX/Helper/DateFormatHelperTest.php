@@ -38,6 +38,11 @@ final class DateFormatHelperTest extends TestCase
             ['yy "Year" m "Month"', 'y \Y\e\a\r n \M\o\n\t\h'],
             ['mmm-yy;@', 'M-y'],
             ['[$-409]hh:mm AM/PM;"foo"@', 'h:i A'],
+            // Only a semicolon outside a literal or a spacing code starts a new section
+            ['yyyy-mm-dd"; "hh:mm;@', 'Y-m-d\;\ H:i'],
+            ['yyyy-mm-dd\;hh:mm;@', 'Y-m-d;H:i'],
+            ['yyyy_;mm;@', 'Y m'],
+            ['yyyy*;mm;@', 'Ym'],
             // Backslash-escaped characters are literals
             ['yyyy-mm-dd\Thh:mm:ss', 'Y-m-d\TH:i:s'],
             ['yyyy-mm-dd\THH:MM:SS.s', 'Y-m-d\TH:i:s'],
