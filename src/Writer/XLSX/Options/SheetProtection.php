@@ -51,7 +51,7 @@ final readonly class SheetProtection
             'selectUnlockedCells' => $this->lockUnlockedCellsSelection,
             'autoFilter' => $this->lockAutoFilter,
             'sort' => $this->lockSort,
-            'hyperlink' => $this->lockHyperlinkInsert,
+            'insertHyperlinks' => $this->lockHyperlinkInsert,
             'pivotTables' => $this->lockPivotTables,
         ]);
     }
