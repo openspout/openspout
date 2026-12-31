@@ -7,6 +7,7 @@ namespace OpenSpout\Reader\XLSX\Manager;
 use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Common\Helper\Escaper\XLSX;
 use OpenSpout\Reader\Exception\XMLProcessingException;
+use OpenSpout\Reader\Wrapper\SharedZipArchive;
 use OpenSpout\Reader\Wrapper\XMLReader;
 use OpenSpout\Reader\XLSX\Manager\SharedStringsCaching\CachingStrategyFactory;
 use OpenSpout\Reader\XLSX\Manager\SharedStringsCaching\MemoryLimit;
@@ -271,6 +272,148 @@ final class SheetManagerTest extends TestCase
         );
     }
 
+    public function testShouldNotReadTheListOfFilesOfTheZipForEverySheet(): void
+    {
+        if (!is_readable('/proc/self/io')) {
+            self::markTestSkipped('The number of bytes read by the process is only known on Linux');
+        }
+
+        $resourcePath = $this->createSpreadsheetWithManyFiles(500);
+        $options = new Options(SHOULD_LOAD_MERGE_CELLS: true);
+        $this->readNumRows($resourcePath, $options); // So that all the classes are loaded
+
+        $initialNumBytes = $this->getNumBytesReadByProcess();
+        self::assertSame(500, $this->readNumRows($resourcePath, $options));
+        $numBytes = $this->getNumBytesReadByProcess() - $initialNumBytes;
+
+        // Reading the list even only once per sheet would take hundreds of times the size of the file
+        self::assertLessThan(20 * (int) filesize($resourcePath), $numBytes);
+    }
+
+    public function testShouldReadSeveralSheetsAtTheSameTime(): void
+    {
+        [$sheet1, $sheet2] = $this->readSheetsWithManyRows();
+        $rowIterator1 = $sheet1->getRowIterator();
+        $rowIterator2 = $sheet2->getRowIterator();
+
+        $rowIterator2->rewind();
+        $numRows = 0;
+        foreach ($rowIterator1 as $row) {
+            self::assertSame([1], $row->toArray());
+            self::assertTrue($rowIterator2->valid());
+            self::assertSame([2], $rowIterator2->current()->toArray());
+            $rowIterator2->next();
+            ++$numRows;
+        }
+
+        self::assertSame(20000, $numRows);
+        self::assertFalse($rowIterator2->valid());
+    }
+
+    public function testShouldReadSheetsToTheirEndOnceTheReaderIsClosed(): void
+    {
+        $reader = new Reader();
+        [$sheet1, $sheet2] = $this->readSheetsWithManyRows($reader);
+        $rowIterator = $sheet1->getRowIterator();
+        $rowIterator->rewind();
+        $reader->close();
+
+        $numRows = 0;
+        while ($rowIterator->valid()) {
+            ++$numRows;
+            $rowIterator->next();
+        }
+
+        self::assertSame(20000, $numRows);
+        self::assertCount(20000, iterator_to_array($sheet2->getRowIterator(), false));
+    }
+
+    public function testCloseShouldCloseTheFile(): void
+    {
+        if (!is_dir('/proc/self/fd')) {
+            self::markTestSkipped('The files opened by the process are only known on Linux');
+        }
+
+        $resourcePath = $this->createSpreadsheetWithManyFiles(2);
+        $reader = new Reader();
+        $reader->open($resourcePath);
+        $sheets = iterator_to_array($reader->getSheetIterator(), false);
+        self::assertCount(1, iterator_to_array($sheets[0]->getRowIterator(), false));
+        self::assertContains(realpath($resourcePath), $this->getFilesOpenedByProcess());
+
+        // The sheets are still referenced
+        $reader->close();
+        self::assertNotContains(realpath($resourcePath), $this->getFilesOpenedByProcess());
+        self::assertCount(2, $sheets);
+    }
+
+    /**
+     * @return Sheet[]
+     */
+    private function readSheetsWithManyRows(Reader $reader = new Reader()): array
+    {
+        $reader->open($this->createSpreadsheet(
+            '<sheet name="a" r:id="r1"/><sheet name="b" r:id="r2"/>',
+            '<Relationship Id="r1" Target="worksheets/sheet1.xml"/><Relationship Id="r2" Target="worksheets/sheet2.xml"/>',
+            [
+                'worksheets/sheet1.xml' => '<worksheet><sheetData>'.str_repeat('<row><c><v>1</v></c></row>', 20000).'</sheetData></worksheet>',
+                'worksheets/sheet2.xml' => '<worksheet><sheetData>'.str_repeat('<row><c><v>2</v></c></row>', 20000).'</sheetData></worksheet>',
+            ]
+        ));
+
+        return iterator_to_array($reader->getSheetIterator(), false);
+    }
+
+    /**
+     * @param int<1, max> $numSheets Number of sheets, each of them with its own XML file and one row
+     */
+    private function createSpreadsheetWithManyFiles(int $numSheets): string
+    {
+        $sheets = '';
+        $relationships = '';
+        $worksheets = [];
+        for ($i = 1; $i <= $numSheets; ++$i) {
+            $sheets .= "<sheet name=\"{$i}\" r:id=\"r{$i}\"/>";
+            $relationships .= "<Relationship Id=\"r{$i}\" Target=\"worksheets/sheet{$i}.xml\"/>";
+            $worksheets["worksheets/sheet{$i}.xml"] = '<worksheet><sheetData><row><c><v>1</v></c></row></sheetData></worksheet>';
+        }
+
+        return $this->createSpreadsheet($sheets, $relationships, $worksheets);
+    }
+
+    private function readNumRows(string $resourcePath, Options $options): int
+    {
+        $reader = new Reader($options);
+        $reader->open($resourcePath);
+        $numRows = 0;
+        foreach ($reader->getSheetIterator() as $sheet) {
+            $sheet->getColumnWidths();
+            $numRows += iterator_count($sheet->getRowIterator());
+        }
+        $reader->close();
+
+        return $numRows;
+    }
+
+    private function getNumBytesReadByProcess(): int
+    {
+        self::assertSame(1, preg_match('/^rchar: (\d+)$/m', (string) file_get_contents('/proc/self/io'), $matches));
+
+        return (int) $matches[1];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function getFilesOpenedByProcess(): array
+    {
+        // The descriptor used to list the others is already closed when it gets here
+        return array_values(array_filter(array_map(
+            static fn (false|string $descriptor): false|string => @readlink('/proc/self/fd/'.$descriptor),
+            (array) scandir('/proc/self/fd')
+        ), is_string(...)));
+    }
+
     /**
      * @param list<int> $numMergeCells            Number of merged cells of each sheet
      * @param int       $numMergeCellsAlreadyRead Avoids creating as many merged cells as the limit, which is slow
@@ -294,7 +437,8 @@ final class SheetManagerTest extends TestCase
             $resourcePath,
             $options,
             new SharedStringsManager($resourcePath, $options, new WorkbookRelationshipsManager($resourcePath), new CachingStrategyFactory(new MemoryLimit('1'))),
-            new XLSX()
+            new XLSX(),
+            new SharedZipArchive($resourcePath)
         );
         (new ReflectionProperty($sheetManager, 'numMergeCells'))->setValue($sheetManager, $numMergeCellsAlreadyRead);
 
