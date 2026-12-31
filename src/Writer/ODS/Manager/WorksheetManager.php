@@ -205,7 +205,7 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
 
             $cellValueLines = explode("\n", str_replace(["\r\n", "\r"], "\n", $cell->getValue()));
             foreach ($cellValueLines as $cellValueLine) {
-                $data .= '<text:p>'.$this->stringsEscaper->escape($cellValueLine).'</text:p>';
+                $data .= '<text:p>'.$this->getParagraphXML($cellValueLine).'</text:p>';
             }
 
             $data .= '</table:table-cell>';
@@ -252,5 +252,25 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
         }
 
         return $data;
+    }
+
+    /**
+     * In ODF, consecutive spaces count as one, spaces around the text of a paragraph are ignored and a tab counts
+     * as a space. They are only kept when they are written as elements.
+     *
+     * @see https://docs.oasis-open.org/office/v1.2/os/OpenDocument-v1.2-os-part1.html#White-space_Characters
+     */
+    private function getParagraphXML(string $text): string
+    {
+        $paragraphXML = preg_replace_callback(
+            '/\t|^ +| +$| {2,}/',
+            static fn (array $matches): string => "\t" === $matches[0]
+                ? '<text:tab/>'
+                : '<text:s text:c="'.\strlen($matches[0]).'"/>',
+            $this->stringsEscaper->escape($text)
+        );
+        \assert(null !== $paragraphXML);
+
+        return $paragraphXML;
     }
 }

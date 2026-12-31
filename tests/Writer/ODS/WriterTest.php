@@ -609,6 +609,35 @@ final class WriterTest extends TestCase
         self::assertSame([["a\nb", "c\nd", "e\n\nf", "\ng\n"]], $rows);
     }
 
+    public function testAddRowShouldKeepWhitespace(): void
+    {
+        $fileName = 'test_add_row_should_keep_whitespace.ods';
+        $values = ['a b', 'a  b', ' a', 'a   ', "a\tb", " \t ", '  ', "a \n  b"];
+        $this->writeToODSFile([Row::fromValues($values)], $fileName);
+
+        $xml = $this->getSheetXmlNodeAsString($fileName, 1);
+        self::assertStringContainsString('<text:p>a b</text:p>', $xml);
+        self::assertStringContainsString('<text:p>a<text:s text:c="2"/>b</text:p>', $xml);
+        self::assertStringContainsString('<text:p><text:s text:c="1"/>a</text:p>', $xml);
+        self::assertStringContainsString('<text:p>a<text:s text:c="3"/></text:p>', $xml);
+        self::assertStringContainsString('<text:p>a<text:tab/>b</text:p>', $xml);
+        self::assertStringContainsString('<text:p><text:s text:c="1"/><text:tab/><text:s text:c="1"/></text:p>', $xml);
+        self::assertStringContainsString('<text:p><text:s text:c="2"/></text:p>', $xml);
+        self::assertStringContainsString('<text:p>a<text:s text:c="1"/></text:p><text:p><text:s text:c="2"/>b</text:p>', $xml);
+
+        $reader = new Reader();
+        $reader->open((new TestUsingResource())->getGeneratedResourcePath($fileName));
+        $rows = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $rows[] = $row->toArray();
+            }
+        }
+        $reader->close();
+
+        self::assertSame([$values], $rows);
+    }
+
     public function testAddRowShouldCollapseVisibilityOfHiddenRowsOnly(): void
     {
         $fileName = 'test_add_row_should_collapse_visibility_of_hidden_rows_only.ods';
