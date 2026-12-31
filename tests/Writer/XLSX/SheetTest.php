@@ -529,6 +529,22 @@ final class SheetTest extends TestCase
         ];
     }
 
+    public function testWritingAWidthForEachColumnShouldNotTakeQuadraticTime(): void
+    {
+        $options = new Options(tempFolder: (new TestUsingResource())->getTempFolderPath());
+        for ($column = 1; $column <= 16384; ++$column) {
+            $options->setColumnWidth(10 + $column % 2, $column);
+        }
+
+        $writer = new Writer($options);
+        $writer->openToFile((new TestUsingResource())->getGeneratedResourcePath('test_width_for_each_column.xlsx'));
+        $writer->addRow(Row::fromValues(['a']));
+
+        $start = microtime(true);
+        $writer->close();
+        self::assertLessThan(1, microtime(true) - $start);
+    }
+
     public function testCanWriteAFormula(): void
     {
         $fileName = 'test_formula.xlsx';

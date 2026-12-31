@@ -45,6 +45,14 @@ final readonly class ColumnAttributesResolver
             return [];
         }
 
+        // There can be one width for each column: searching all of them again for each column would take quadratic time
+        $widthByColumn = [];
+        foreach ($widths as $entry) {
+            for ($column = $entry->start; $column <= $entry->end; ++$column) {
+                $widthByColumn[$column] = $entry->width;
+            }
+        }
+
         $resolved = [];
 
         /** @var null|array{start: positive-int, end: positive-int, width: ?float, hidden: ?bool, collapsed: ?bool, level: null|int<0, 7>} $pending */
@@ -61,7 +69,7 @@ final readonly class ColumnAttributesResolver
                 continue;
             }
 
-            $width = self::effectiveWidth($widths, $column);
+            $width = $widthByColumn[$column] ?? null;
             $hidden = self::effectiveHidden($hiddens, $column);
             $collapsed = self::effectiveCollapsed($collapseds, $column);
             $level = self::effectiveOutlineLevel($levels, $column);
@@ -98,22 +106,6 @@ final readonly class ColumnAttributesResolver
         }
 
         return $resolved;
-    }
-
-    /**
-     * @param list<ColumnWidth> $entries
-     * @param positive-int      $column
-     */
-    private static function effectiveWidth(array $entries, int $column): ?float
-    {
-        for ($index = \count($entries) - 1; $index >= 0; --$index) {
-            $entry = $entries[$index];
-            if ($entry->start <= $column && $entry->end >= $column) {
-                return $entry->width;
-            }
-        }
-
-        return null;
     }
 
     /**
