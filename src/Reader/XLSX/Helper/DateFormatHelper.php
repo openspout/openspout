@@ -65,8 +65,10 @@ final readonly class DateFormatHelper
         // [[ENG][$-409]d-mmm-yyyy] or [[DBNum1][$-804]yyyy]. Quoted and backslash-escaped brackets are literals,
         // and the elapsed time codes ([h], [mm]...) are not removed as they stand for a value.
         // See §18.8.31 of ECMA-376 for more detail.
+        // When a bracket is never closed, the ones after it aren't either: they are skipped, as looking for
+        // the end of each of them takes a time proportional to the square of the length.
         $dateFormat = preg_replace(
-            '/(?:"[^"]*"|\\\.)(*SKIP)(*FAIL)|\[(?!(?:h+|m+|s+)\])[^\]]+\]/i',
+            '/(?:"[^"]*"|\\\.)(*SKIP)(*FAIL)|\[(?!(?:h+|m+|s+)\])(?:[^\]]+\]|[^\]]*+(*SKIP)(*FAIL))/i',
             '',
             $excelDateFormat
         );
