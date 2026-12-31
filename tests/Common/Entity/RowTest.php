@@ -15,6 +15,17 @@ use PHPUnit\Framework\TestCase;
  */
 final class RowTest extends TestCase
 {
+    public function testToArrayPreservesSparseColumnIndexes(): void
+    {
+        $row = new Row([
+            1 => Cell::fromValue('A'),
+            3 => Cell::fromValue(null),
+            7 => Cell::fromValue(false),
+        ]);
+
+        self::assertSame([1 => 'A', 3 => null, 7 => false], $row->toArray());
+    }
+
     public function testGetCells(): void
     {
         $row = new Row([]);

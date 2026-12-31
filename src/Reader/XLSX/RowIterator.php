@@ -45,6 +45,9 @@ final class RowIterator implements RowIteratorInterface
     public const string XML_ATTRIBUTE_SPANS = 'spans';
     public const string XML_ATTRIBUTE_ROW_INDEX = 'r';
     public const string XML_ATTRIBUTE_CELL_INDEX = 'r';
+    public const string XML_ATTRIBUTE_HIDDEN = 'hidden';
+    public const string XML_ATTRIBUTE_COLLAPSED = 'collapsed';
+    public const string XML_ATTRIBUTE_OUTLINE_LEVEL = 'outlineLevel';
 
     /** @var string Path of the XLSX file being read */
     private readonly string $filePath;
@@ -320,6 +323,13 @@ final class RowIterator implements RowIteratorInterface
         // Mark the last processed row as the one currently being read
         $this->lastRowIndexProcessed = $this->getRowIndex($xmlReader);
 
+        $this->currentlyProcessedRow = new Row(
+            [],
+            outlineLevel: $this->getOutlineLevel($xmlReader),
+            hidden: filter_var($xmlReader->getAttribute(self::XML_ATTRIBUTE_HIDDEN), FILTER_VALIDATE_BOOLEAN),
+            collapsed: filter_var($xmlReader->getAttribute(self::XML_ATTRIBUTE_COLLAPSED), FILTER_VALIDATE_BOOLEAN),
+        );
+
         // Read spans info if present
         $numberOfColumnsForRow = $this->numColumns;
         $spans = $xmlReader->getAttribute(self::XML_ATTRIBUTE_SPANS); // returns '1:5' for instance
@@ -466,6 +476,17 @@ final class RowIterator implements RowIteratorInterface
         return (null !== $currentRowIndex && (int) $currentRowIndex <= self::MAX_ROWS_EXCEL)
                 ? (int) $currentRowIndex
                 : $this->lastRowIndexProcessed + 1;
+    }
+
+    /**
+     * @param XMLReader $xmlReader XMLReader object, positioned on a "<row>" node
+     *
+     * @return int<0, 7>
+     */
+    private function getOutlineLevel(XMLReader $xmlReader): int
+    {
+        // The level comes from the file and can't be trusted: a Row refuses those that Excel does not support
+        return max(0, min((int) $xmlReader->getAttribute(self::XML_ATTRIBUTE_OUTLINE_LEVEL), Row::MAX_OUTLINE_LEVEL));
     }
 
     /**
