@@ -129,7 +129,7 @@ final readonly class CellValueFormatter
             return $rawValue;
         }
 
-        return Cell::fromValue($rawValue);
+        return Cell::fromValue($rawValue, detectFormulas: false);
     }
 
     /**
