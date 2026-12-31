@@ -304,17 +304,13 @@ final readonly class CellValueFormatter
             $daysSign = '-';
         }
         $timeRemainder = fmod($nodeValue, 1);
-        $secondsRemainder = round($timeRemainder * self::NUM_SECONDS_IN_ONE_DAY, 0);
-        $secondsSign = '+';
-        if ($secondsRemainder < 0) {
-            $secondsRemainder = abs($secondsRemainder);
-            $secondsSign = '-';
-        }
+        $secondsRemainder = (int) round($timeRemainder * self::NUM_SECONDS_IN_ONE_DAY, 0);
 
         $dateObj = DateTimeImmutable::createFromFormat('|Y-m-d', $baseDate);
         \assert(false !== $dateObj);
         $dateObj = $dateObj->modify($daysSign.$daysSinceBaseDate.'days');
-        $dateObj = $dateObj->modify($secondsSign.$secondsRemainder.'seconds');
+        // Not added to midnight, which a clock change can skip
+        $dateObj = $dateObj->setTime(0, 0, $secondsRemainder);
 
         if ($this->shouldFormatDates) {
             $styleNumberFormatCode = $this->styleManager->getNumberFormatCode($cellStyleId);
