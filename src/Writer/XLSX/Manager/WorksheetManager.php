@@ -61,16 +61,9 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
 
     public function addRow(Worksheet $worksheet, Row $row): void
     {
-        if (!$row->isEmpty()) {
-            $this->writeRow($worksheet, $row);
-            $this->commentsManager->addComments($worksheet, $row);
-            $this->hyperlinkManager->addHyperlinks($worksheet, $row);
-        } elseif ($row->hidden || $row->collapsed || Row::DEFAULT_OUTLINE_LEVEL !== $row->outlineLevel) {
-            // Empty rows are not written at all, which is fine unless they carry attributes:
-            // a missing row is neither hidden nor collapsed, and has no outline level either
-            // (which would split the group it belongs to).
-            $this->writeRow($worksheet, $row);
-        }
+        $this->writeRow($worksheet, $row);
+        $this->commentsManager->addComments($worksheet, $row);
+        $this->hyperlinkManager->addHyperlinks($worksheet, $row);
 
         $worksheet->setLastWrittenRowIndex($worksheet->getLastWrittenRowIndex() + 1);
     }
@@ -110,6 +103,7 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
 
     /**
      * Writes the row, along with its cells, to the worksheet.
+     * An empty row with neither attributes nor cells to write is skipped.
      *
      * @param Worksheet $worksheet The worksheet to add the row to
      * @param Row       $row       The row to be written
@@ -132,33 +126,32 @@ final readonly class WorksheetManager implements WorksheetManagerInterface
         // The DEFAULT_ROW_HEIGHT option only affects the sheet's <sheetFormatPr
         // defaultRowHeight>; it must not mark individual rows as custom-height.
         // See https://github.com/openspout/openspout/issues/367
-        $rowXML = "<row r=\"{$rowIndexOneBased}\"";
-        if ($numCells > 0) {
-            $rowXML .= " spans=\"1:{$numCells}\"";
-        }
-        if ($rowHeight > 0) {
-            $rowXML .= " ht=\"{$rowHeight}\" customHeight=\"1\"";
-        }
+        $attributesXML = $rowHeight > 0 ? " ht=\"{$rowHeight}\" customHeight=\"1\"" : '';
         if ($row->hidden) {
-            $rowXML .= ' hidden="1"';
+            $attributesXML .= ' hidden="1"';
         }
         if (Row::DEFAULT_OUTLINE_LEVEL !== $row->outlineLevel) {
-            $rowXML .= " outlineLevel=\"{$row->outlineLevel}\"";
+            $attributesXML .= " outlineLevel=\"{$row->outlineLevel}\"";
         }
         if ($row->collapsed) {
-            $rowXML .= ' collapsed="1"';
+            $attributesXML .= ' collapsed="1"';
         }
-        $rowXML .= '>';
 
+        $cellsXML = '';
         foreach ($row->cells as $columnIndexZeroBased => $cell) {
             if ($cell instanceof Cell\ImageCell) {
                 $this->imageManager->addImage($worksheet, $rowIndexOneBased - 1, $columnIndexZeroBased, $cell);
             }
             $styleId = $this->styleManager->registerCellStyle($cell);
-            $rowXML .= $this->getCellXML($rowIndexOneBased, $columnIndexZeroBased, $cell, $styleId);
+            $cellsXML .= $this->getCellXML($rowIndexOneBased, $columnIndexZeroBased, $cell, $styleId);
         }
 
-        $rowXML .= '</row>';
+        if ('' === $attributesXML && '' === $cellsXML && $row->isEmpty()) {
+            return;
+        }
+
+        $spansXML = $numCells > 0 ? " spans=\"1:{$numCells}\"" : '';
+        $rowXML = "<row r=\"{$rowIndexOneBased}\"{$spansXML}{$attributesXML}>{$cellsXML}</row>";
 
         $wasWriteSuccessful = fwrite($sheetFilePointer, $rowXML);
         if (false === $wasWriteSuccessful) {
