@@ -101,6 +101,24 @@ final class SheetTest extends TestCase
         self::assertStringContainsString('table:number-columns-repeated="1"', $xmlContents, 'No expected column width definition found in sheet');
     }
 
+    public function testWritesDefaultColumnWidthWithoutOtherColumnWidths(): void
+    {
+        $fileName = 'test_default_column_width.ods';
+        $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
+
+        $options = new Options(DEFAULT_COLUMN_WIDTH: 120.0, tempFolder: (new TestUsingResource())->getTempFolderPath());
+        $writer = new Writer($options);
+        $writer->openToFile($resourcePath);
+        $writer->addRow(Row::fromValues(['ods--11', 'ods--12']));
+        $writer->close();
+
+        $xmlContents = file_get_contents('zip://'.$resourcePath.'#content.xml');
+
+        self::assertNotFalse($xmlContents);
+        self::assertStringContainsString('<style:table-column-properties fo:break-before="auto" style:column-width="120pt"/>', $xmlContents);
+        self::assertStringContainsString('<table:table-column table:default-cell-style-name="ce1" table:style-name="default-column-style" table:number-columns-repeated="2"/>', $xmlContents);
+    }
+
     public function testWritesMultipleColumnWidthsInRanges(): void
     {
         $fileName = 'test_multiple_column_widths_in_ranges.ods';

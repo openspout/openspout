@@ -136,7 +136,7 @@ final readonly class StyleManager extends CommonStyleManager
         $columnWidths = $this->options->getColumnWidths();
         $collapsedColumns = self::buildCollapsedColumnMap($sheet);
 
-        if ([] === $columnWidths && [] === $collapsedColumns) {
+        if ([] === $columnWidths && [] === $collapsedColumns && null === $this->options->DEFAULT_COLUMN_WIDTH) {
             return '';
         }
 
