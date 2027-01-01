@@ -57,7 +57,12 @@ final class Writer extends AbstractWriter
     protected function addRowToWriter(Row $row): void
     {
         $cells = [];
-        foreach ($row->cells as $cell) {
+        foreach ($row->cells as $columnIndex => $cell) {
+            // A row can have holes: fill them, so that the cell stays in its column
+            while (\count($cells) < $columnIndex) {
+                $cells[] = null;
+            }
+
             if ($cell instanceof Cell\StringCell || $cell instanceof Cell\EmptyCell || $cell instanceof Cell\NumericCell || $cell instanceof Cell\FormulaCell) {
                 $cells[] = $cell->getValue();
             } elseif ($cell instanceof Cell\BooleanCell) {

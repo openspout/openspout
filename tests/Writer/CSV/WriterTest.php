@@ -107,6 +107,18 @@ final class WriterTest extends TestCase
         self::assertSame('csv--11,,csv--13', $writtenContent, 'The null values should be replaced by empty values');
     }
 
+    public function testWriteShouldKeepTheColumnsOfRowsWithHoles(): void
+    {
+        $allRows = [
+            new Row([0 => Cell::fromValue('csv--11'), 3 => Cell::fromValue('csv--14')]),
+            new Row([1 => Cell::fromValue('csv--22')]),
+        ];
+        $writtenContent = $this->writeToCsvFileAndReturnWrittenContent($allRows, 'csv_with_holes.csv');
+        $writtenContent = $this->trimWrittenContent($writtenContent);
+
+        self::assertSame("csv--11,,,csv--14\n,csv--22", $writtenContent, 'The cells should stay in their column');
+    }
+
     public function testWriteShouldSupportBooleanValues(): void
     {
         $allRows = [
