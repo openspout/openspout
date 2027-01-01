@@ -907,12 +907,57 @@ final class WriterTest extends TestCase
             new Row([], hidden: true),
             new Row([], collapsed: true),
             new Row([]),
+            new Row([], height: 40.0),
+            new Row([], height: 40.0, hidden: true),
         ], $fileName);
 
         $this->assertInlineDataWasWrittenToSheet($fileName, 1, '<row r="2" outlineLevel="1"></row>', 'Empty outlined row must be written so that it does not split its group.');
         $this->assertInlineDataWasWrittenToSheet($fileName, 1, '<row r="3" hidden="1"></row>', 'Empty hidden row must be written so that it stays hidden.');
         $this->assertInlineDataWasWrittenToSheet($fileName, 1, '<row r="4" collapsed="1"></row>', 'Empty collapsed row must be written so that its group stays collapsed.');
         $this->assertInlineDataWasNotWrittenToSheet($fileName, 1, '<row r="5"', 'Empty row without attributes must not be written.');
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, '<row r="6" ht="40" customHeight="1"></row>', 'Empty row with a height must be written so that it keeps its height.');
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, '<row r="7" ht="40" customHeight="1" hidden="1"></row>', 'Empty row must be written with all its attributes.');
+    }
+
+    public function testAddRowShouldWriteRowOfStyledEmptyCells(): void
+    {
+        $fileName = 'test_add_row_should_write_row_of_styled_empty_cells.xlsx';
+
+        $this->writeToXLSXFile([
+            Row::fromValuesWithStyle([null, ''], new Style(backgroundColor: Color::YELLOW)),
+            Row::fromValuesWithStyle([null, ''], new Style(fontBold: true)),
+        ], $fileName);
+
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, '<row r="1" spans="1:2"><c r="A1" s="1"/><c r="B1" s="1"/></row>', 'Empty cells with a background color must be written.');
+        $this->assertInlineDataWasNotWrittenToSheet($fileName, 1, '<row r="2"', 'Empty cells whose style is not visible must not be written.');
+    }
+
+    public function testAddRowShouldWriteRowOfImages(): void
+    {
+        $fileName = 'test_add_row_should_write_row_of_images.xlsx';
+
+        $this->writeToXLSXFile([
+            new Row([new Cell\ImageCell($this->testImagePath, 1, 1)]),
+        ], $fileName);
+
+        $this->assertInlineDataWasWrittenToSheet($fileName, 1, '<row r="1" spans="1:1"></row>', 'A row with an image is not empty and must be written.');
+    }
+
+    public function testAddRowShouldWriteCommentsOfEmptyCells(): void
+    {
+        $fileName = 'test_add_row_should_write_comments_of_empty_cells.xlsx';
+        $comment = new Comment(textRuns: [new TextRun('Fill me in')]);
+
+        $this->writeToXLSXFile([
+            Row::fromValues(['xlsx--11']),
+            new Row([1 => Cell::fromValue(null, null, $comment)]),
+        ], $fileName);
+
+        $xmlContents = file_get_contents('zip://'.(new TestUsingResource())->getGeneratedResourcePath($fileName).'#xl/comments1.xml');
+
+        self::assertNotFalse($xmlContents);
+        self::assertStringContainsString('<comment ref="B2"', $xmlContents);
+        self::assertStringContainsString('Fill me in', $xmlContents);
     }
 
     public function testCloseShouldAddMergeCellTags(): void

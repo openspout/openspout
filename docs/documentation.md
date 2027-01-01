@@ -485,6 +485,8 @@ $writer->close();
 
 Empty rows are normally not written to XLSX files, but those having any of these
 attributes are, so that they are not lost (and do not split the group they belong to).
+The same goes for empty rows with a height, or with cells having a background color,
+borders or a format.
 
 Spreadsheet applications expect the summary row of a group right below it, and
 draw the expand/collapse button next to that row. When the summary row comes
