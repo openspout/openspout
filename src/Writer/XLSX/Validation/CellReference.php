@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace OpenSpout\Writer\XLSX\Validation;
 
 use InvalidArgumentException;
+use OpenSpout\Common\Helper\Escaper\XLSX as XLSXEscaper;
 use OpenSpout\Writer\Common\Helper\CellHelper;
 
 final readonly class CellReference
@@ -43,9 +44,7 @@ final readonly class CellReference
         );
 
         if (null !== $this->sheetName) {
-            $escapedSheet = str_contains($this->sheetName, ' ')
-                ? "'".$this->sheetName."'"
-                : $this->sheetName;
+            $escapedSheet = (new XLSXEscaper())->escape(CellHelper::quoteSheetName($this->sheetName));
 
             return $escapedSheet.'!'.$reference;
         }
