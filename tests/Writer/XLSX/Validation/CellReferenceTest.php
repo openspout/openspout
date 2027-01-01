@@ -45,14 +45,14 @@ final class CellReferenceTest extends TestCase
     {
         $ref = new CellReference(0, 1, 0, 10, sheetName: 'Sheet1');
 
-        self::assertSame('Sheet1!$A$1:$A$10', $ref->serialize());
+        self::assertSame("'Sheet1'!\$A\$1:\$A\$10", $ref->serialize());
     }
 
     public function testRelativeWithSheetName(): void
     {
         $ref = new CellReference(0, 1, 0, 10, absolute: false, sheetName: 'Sheet1');
 
-        self::assertSame('Sheet1!A1:A10', $ref->serialize());
+        self::assertSame("'Sheet1'!A1:A10", $ref->serialize());
     }
 
     public function testSheetNameWithSpacesIsQuoted(): void
@@ -60,6 +60,13 @@ final class CellReferenceTest extends TestCase
         $ref = new CellReference(0, 1, 0, 10, sheetName: 'Lookup Data');
 
         self::assertSame("'Lookup Data'!\$A\$1:\$A\$10", $ref->serialize());
+    }
+
+    public function testSheetNameIsQuotedAndEscaped(): void
+    {
+        $ref = new CellReference(0, 1, 0, 3, sheetName: "Team's R&D");
+
+        self::assertSame("'Team''s R&amp;D'!\$A\$1:\$A\$3", $ref->serialize());
     }
 
     public function testMultiLetterColumn(): void
