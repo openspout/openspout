@@ -15,8 +15,6 @@ final class XMLReader extends \XMLReader
 {
     use XMLInternalErrorsHelper;
 
-    public const string ZIP_WRAPPER = 'zip://';
-
     /**
      * @param null|SharedZipArchive $sharedZipArchive ZIP file to use as long as it is open, instead of opening it every time
      */
@@ -34,39 +32,14 @@ final class XMLReader extends \XMLReader
      */
     public function openFileInZip(string $zipFilePath, string $fileInsideZipPath): bool
     {
-        $archive = $this->sharedZipArchive?->getArchive();
-        if (null !== $archive) {
-            $uri = ZipEntryStream::prepare($archive, ltrim($fileInsideZipPath, '/'));
-        } else {
-            $realPathURI = $this->getRealPathURIForFileInZip($zipFilePath, $fileInsideZipPath);
-            $uri = $this->fileExistsWithinZip($realPathURI) ? $realPathURI : null;
-        }
+        // NOTE: do not use "zip://", it cuts the path of the ZIP file at the first "#"
+        $archive = $this->sharedZipArchive?->getArchive() ?? $this->openZipArchive($zipFilePath);
+        // The file path should not start with a '/', otherwise it won't be found
+        $uri = null !== $archive ? ZipEntryStream::prepare($archive, ltrim($fileInsideZipPath, '/')) : null;
 
         // We need to check first that the file we are trying to read really exist because:
         //  - PHP emits a warning when trying to open a file that does not exist.
         return null !== $uri && $this->open($uri, null, LIBXML_NONET);
-    }
-
-    /**
-     * Returns the real path for the given path components.
-     * This is useful to avoid issues on some Windows setup.
-     *
-     * @param string $zipFilePath       Path to the ZIP file
-     * @param string $fileInsideZipPath Relative or absolute path of the file inside the zip
-     *
-     * @return string The real path URI
-     */
-    public function getRealPathURIForFileInZip(string $zipFilePath, string $fileInsideZipPath): string
-    {
-        // The file path should not start with a '/', otherwise it won't be found
-        $fileInsideZipPathWithoutLeadingSlash = ltrim($fileInsideZipPath, '/');
-
-        $realpath = realpath($zipFilePath);
-        if (false === $realpath) {
-            throw new IOException("Could not open {$zipFilePath} for reading! File does not exist.");
-        }
-
-        return self::ZIP_WRAPPER.$realpath.'#'.$fileInsideZipPathWithoutLeadingSlash;
     }
 
     /**
@@ -212,29 +185,17 @@ final class XMLReader extends \XMLReader
     }
 
     /**
-     * Returns whether the file at the given location exists.
-     *
-     * @param string $zipStreamURI URI of a zip stream, e.g. "zip://file.zip#path/inside.xml"
-     *
-     * @return bool TRUE if the file exists, FALSE otherwise
+     * @throws IOException If the ZIP file does not exist
      */
-    private function fileExistsWithinZip(string $zipStreamURI): bool
+    private function openZipArchive(string $zipFilePath): ?ZipArchive
     {
-        $doesFileExists = false;
-
-        $pattern = '/zip:\/\/([^#]+)#(.*)/';
-        if (1 === preg_match($pattern, $zipStreamURI, $matches)) {
-            $zipFilePath = $matches[1];
-            $innerFilePath = $matches[2];
-
-            $zip = new ZipArchive();
-            if (true === $zip->open($zipFilePath)) {
-                $doesFileExists = (false !== $zip->locateName($innerFilePath));
-                $zip->close();
-            }
+        // The real path is useful to avoid issues on some Windows setup
+        $realpath = realpath($zipFilePath);
+        if (false === $realpath) {
+            throw new IOException("Could not open {$zipFilePath} for reading! File does not exist.");
         }
 
-        return $doesFileExists;
+        return (new SharedZipArchive($realpath))->getArchive();
     }
 
     /**

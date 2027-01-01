@@ -1166,6 +1166,27 @@ final class ReaderTest extends TestCase
         self::assertEquals($expectedRows, $allRows);
     }
 
+    public function testReadShouldSupportNumberSignInThePath(): void
+    {
+        $filePath = (new TestUsingResource())->getGeneratedResourcePath('salaries #12.xlsx');
+        copy(TestUsingResource::getResourcePath('two_sheets_with_shared_strings.xlsx'), $filePath);
+
+        $reader = new Reader();
+        $reader->open($filePath);
+
+        $firstValues = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $firstValues[] = $row->toArray()[0];
+
+                break;
+            }
+        }
+        $reader->close();
+
+        self::assertSame(['s1 - A1', 's2 - A1'], $firstValues);
+    }
+
     /**
      * @return mixed[][] All the read rows the given file
      */
