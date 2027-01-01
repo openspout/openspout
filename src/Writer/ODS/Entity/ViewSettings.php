@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OpenSpout\Writer\ODS\Entity;
 
+use OpenSpout\Common\Helper\Escaper\ODS as ODSEscaper;
 use OpenSpout\Writer\Common\Entity\SheetViewInterface;
 
 final readonly class ViewSettings implements SheetViewInterface
@@ -24,7 +25,7 @@ final readonly class ViewSettings implements SheetViewInterface
     {
         return \sprintf(
             '<config:config-item-map-entry config:name="%s">%s</config:config-item-map-entry>',
-            $this->sheetName,
+            (new ODSEscaper())->escape($this->sheetName),
             $this->getConfigItems()
         );
     }

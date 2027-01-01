@@ -17,6 +17,13 @@ use PHPUnit\Framework\TestCase;
  */
 class ViewSettingsTest extends TestCase
 {
+    public function testSheetNameIsEscapedInViewSettings(): void
+    {
+        $settings = new ViewSettings('R&D "Plan"', freezeRow: 1);
+
+        self::assertStringContainsString('config:name="R&amp;D &quot;Plan&quot;"', $settings->getXml());
+    }
+
     public function testSheetViewSettingsShouldUseDefaultValuesWhenNotExplicitlySet(): void
     {
         $fileName = 'test_default_view_settings.ods';
