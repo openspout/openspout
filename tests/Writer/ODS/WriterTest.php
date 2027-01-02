@@ -966,10 +966,7 @@ final class WriterTest extends TestCase
         self::assertStringContainsString($valueAsXmlString, $sheetXmlAsString, $message);
     }
 
-    /**
-     * @param mixed $value
-     */
-    private function assertValueWasNotWrittenToSheet(string $fileName, int $sheetIndex, $value, string $message = ''): void
+    private function assertValueWasNotWrittenToSheet(string $fileName, int $sheetIndex, string $value, string $message = ''): void
     {
         $sheetXmlAsString = $this->getSheetXmlNodeAsString($fileName, $sheetIndex);
         $valueAsXmlString = "<text:p>{$value}</text:p>";
