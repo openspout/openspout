@@ -10,7 +10,7 @@ namespace OpenSpout\Reader\CSV;
  */
 final class SpoutTestStream
 {
-    public const string CLASS_NAME = __CLASS__;
+    public const string CLASS_NAME = self::class;
 
     public const string PATH_TO_CSV_RESOURCES = 'tests/resources/csv/';
     public const string CSV_EXTENSION = '.csv';
