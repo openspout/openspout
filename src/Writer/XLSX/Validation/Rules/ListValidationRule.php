@@ -55,7 +55,7 @@ final readonly class ListValidationRule implements DataValidationRuleInterface
             operator: null,
             formula1: '"'.implode(',', array_map(
                 // in a formula, a double quote inside a string is written twice
-                static fn (string $o) => htmlspecialchars(str_replace('"', '""', $o), ENT_XML1 | ENT_DISALLOWED | ENT_SUBSTITUTE, 'UTF-8'),
+                static fn (string $o): string => htmlspecialchars(str_replace('"', '""', $o), ENT_XML1 | ENT_DISALLOWED | ENT_SUBSTITUTE, 'UTF-8'),
                 $this->value,
             )).'"',
         );
