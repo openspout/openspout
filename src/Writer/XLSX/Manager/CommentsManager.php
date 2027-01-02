@@ -171,7 +171,7 @@ final class CommentsManager
 
     public function addComments(Worksheet $worksheet, Row $row): void
     {
-        $rowIndexZeroBased = 0 + $worksheet->getLastWrittenRowIndex();
+        $rowIndexZeroBased = $worksheet->getLastWrittenRowIndex();
         foreach ($row->cells as $columnIndexZeroBased => $cell) {
             if (null === $cell->comment) {
                 continue;
