@@ -91,7 +91,7 @@ final class XMLReaderTest extends TestCase
         $resourcePath = TestUsingResource::getResourcePath('attack_billion_laughs.xlsx');
 
         $xmlReader = new XMLReader();
-        if (false !== $xmlReader->openFileInZip($resourcePath, 'xl/sharedStrings.xml')) {
+        if ($xmlReader->openFileInZip($resourcePath, 'xl/sharedStrings.xml')) {
             @$xmlReader->next('sst');
         }
     }
