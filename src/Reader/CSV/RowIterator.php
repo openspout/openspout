@@ -145,7 +145,7 @@ final class RowIterator implements RowIteratorInterface
         if (false !== $rowData) {
             // array_map will replace NULL values by empty strings
             $rowDataBufferAsArray = array_map(\strval(...), $rowData);
-            $this->rowBuffer = new Row(array_map(static function ($cellValue): Cell {
+            $this->rowBuffer = new Row(array_map(static function (string $cellValue): Cell {
                 return Cell::fromValue($cellValue);
             }, $rowDataBufferAsArray));
             ++$this->numReadRows;
