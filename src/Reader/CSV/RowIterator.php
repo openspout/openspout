@@ -157,11 +157,11 @@ final class RowIterator implements RowIteratorInterface
     }
 
     /**
-     * @param array<int, null|string>|bool $currentRowData
+     * @param array<int, null|string>|false $currentRowData
      *
      * @return bool Whether the data for the current row can be returned or if we need to keep reading
      */
-    private function shouldReadNextRow($currentRowData): bool
+    private function shouldReadNextRow(array|false $currentRowData): bool
     {
         $hasSuccessfullyFetchedRowData = (false !== $currentRowData);
         $hasNowReachedEndOfFile = feof($this->filePointer);
@@ -256,11 +256,11 @@ final class RowIterator implements RowIteratorInterface
     }
 
     /**
-     * @param array<int, null|string>|bool $lineData Array containing the cells value for the line
+     * @param array<int, null|string>|false $lineData Array containing the cells value for the line
      *
      * @return bool Whether the given line is empty
      */
-    private function isEmptyLine($lineData): bool
+    private function isEmptyLine(array|false $lineData): bool
     {
         return \is_array($lineData) && 1 === \count($lineData) && null === $lineData[0];
     }
