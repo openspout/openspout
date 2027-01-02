@@ -195,9 +195,7 @@ final class XMLReaderTest extends TestCase
 
         // the depth of the ancestor is wrong on purpose, for the end of the document to be reached without any XML error
         $this->expectException(XMLProcessingException::class);
-        while ($xmlReader->readNextDescendantElement(-1)) {
-            continue;
-        }
+        while ($xmlReader->readNextDescendantElement(-1));
     }
 
     #[DataProvider('provideReadTextCases')]
