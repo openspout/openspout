@@ -2502,7 +2502,7 @@ final class WriterTest extends TestCase
         $xmlContents = file_get_contents('zip://'.$pathToSheetFile);
 
         self::assertNotFalse($xmlContents);
-        self::assertStringNotContainsString((string) $inlineData, $xmlContents, $message);
+        self::assertStringNotContainsString($inlineData, $xmlContents, $message);
     }
 
     private function assertSharedStringWasWritten(string $fileName, string $sharedString, string $message = ''): void
