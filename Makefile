@@ -8,7 +8,7 @@ ifeq ($(strip $(LOCAL_BASE_BRANCH)),)
 endif
 BASE_BRANCH ?= $(LOCAL_BASE_BRANCH)
 
-all: csfix static-analysis code-coverage
+all: rector csfix static-analysis code-coverage
 	@echo "Done."
 
 .env: /etc/passwd /etc/group Makefile
@@ -19,6 +19,10 @@ vendor: .env docker-compose.yml Dockerfile composer.json
 	$(DOCKER_PHP_EXEC) composer update
 	$(DOCKER_PHP_EXEC) composer bump
 	touch --no-create $@
+
+.PHONY: rector
+rector: vendor
+	$(DOCKER_PHP_EXEC) vendor/bin/rector process $(RECTOR_ARGS)
 
 .PHONY: csfix
 csfix: vendor
