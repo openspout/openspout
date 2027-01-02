@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace OpenSpout\Reader\Wrapper;
 
+use OpenSpout\Common\Exception\IOException;
 use OpenSpout\Reader\Exception\XMLProcessingException;
 use OpenSpout\TestUsingResource;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
-use ReflectionHelper;
 
 /**
  * @internal
@@ -25,6 +25,41 @@ final class XMLReaderTest extends TestCase
         $wasOpenSuccessful = @$xmlReader->openFileInZip($resourcePath, 'path/to/fake/file.xml');
 
         self::assertFalse($wasOpenSuccessful);
+    }
+
+    #[DataProvider('provideOpenFileInZipShouldSupportAnyPathCases')]
+    public function testOpenFileInZipShouldSupportAnyPath(string $zipFileName): void
+    {
+        $zipFilePath = (new TestUsingResource())->getGeneratedResourcePath($zipFileName);
+        copy(TestUsingResource::getResourcePath('one_sheet_with_inline_strings.xlsx'), $zipFilePath);
+
+        $xmlReader = new XMLReader();
+
+        self::assertTrue($xmlReader->openFileInZip($zipFilePath, 'xl/worksheets/sheet1.xml'));
+        self::assertTrue($xmlReader->readUntilNodeFound('worksheet'));
+        self::assertFalse($xmlReader->openFileInZip($zipFilePath, 'xl/worksheets/missing.xml'));
+    }
+
+    public static function provideOpenFileInZipShouldSupportAnyPathCases(): iterable
+    {
+        return [
+            'Number sign' => ['xml reader #1.xlsx'],
+            'Several number signs' => ['#xml#reader#.xlsx'],
+            'Percent sign' => ['xml reader 100%23.xlsx'],
+        ];
+    }
+
+    public function testOpenFileInZipShouldFailIfTheFileIsNotAZip(): void
+    {
+        self::assertFalse((new XMLReader())->openFileInZip(__FILE__, 'xl/worksheets/sheet1.xml'));
+    }
+
+    public function testOpenFileInZipShouldThrowIfTheZipFileDoesNotExist(): void
+    {
+        $this->expectException(IOException::class);
+        $this->expectExceptionMessage('Could not open missing.xlsx for reading! File does not exist.');
+
+        (new XMLReader())->openFileInZip('missing.xlsx', 'xl/worksheets/sheet1.xml');
     }
 
     #[DataProvider('provideOpenFileInSharedZipArchiveCases')]
@@ -94,58 +129,6 @@ final class XMLReaderTest extends TestCase
         if (false !== $xmlReader->openFileInZip($resourcePath, 'xl/sharedStrings.xml')) {
             @$xmlReader->next('sst');
         }
-    }
-
-    #[DataProvider('provideFileExistsWithinZipCases')]
-    public function testFileExistsWithinZip(string $innerFilePath, bool $expectedResult): void
-    {
-        $resourcePath = TestUsingResource::getResourcePath('one_sheet_with_inline_strings.xlsx');
-        $zipStreamURI = 'zip://'.$resourcePath.'#'.$innerFilePath;
-
-        $xmlReader = new XMLReader();
-        $isZipStream = ReflectionHelper::callMethodOnObject($xmlReader, 'fileExistsWithinZip', $zipStreamURI);
-
-        self::assertSame($expectedResult, $isZipStream);
-    }
-
-    public static function provideFileExistsWithinZipCases(): iterable
-    {
-        return [
-            ['[Content_Types].xml', true],
-            ['xl/sharedStrings.xml', true],
-            ['xl/worksheets/sheet1.xml', true],
-            ['/invalid/file.xml', false],
-            ['another/invalid/file.xml', false],
-        ];
-    }
-
-    #[DataProvider('provideGetRealPathURIForFileInZipCases')]
-    public function testGetRealPathURIForFileInZip(string $tempFolder, string $zipFilePath, string $fileInsideZipPath, string $expectedRealPathURI): void
-    {
-        touch($tempFolder.'/test.xlsx');
-
-        $xmlReader = new XMLReader();
-        $realPathURI = ReflectionHelper::callMethodOnObject($xmlReader, 'getRealPathURIForFileInZip', $zipFilePath, $fileInsideZipPath);
-
-        // Normalizing path separators for Windows support
-        $normalizedRealPathURI = str_replace('\\', '/', $realPathURI);
-        $normalizedExpectedRealPathURI = str_replace('\\', '/', $expectedRealPathURI);
-
-        self::assertSame($normalizedExpectedRealPathURI, $normalizedRealPathURI);
-
-        unlink($tempFolder.'/test.xlsx');
-    }
-
-    public static function provideGetRealPathURIForFileInZipCases(): iterable
-    {
-        $tempFolder = (new TestUsingResource())->getTempFolderPath();
-        $tempFolderName = basename($tempFolder);
-        $expectedRealPathURI = 'zip://'.$tempFolder.'/test.xlsx#test.xml';
-
-        return [
-            [$tempFolder, "{$tempFolder}/test.xlsx", 'test.xml', $expectedRealPathURI],
-            [$tempFolder, "{$tempFolder}/../{$tempFolderName}/test.xlsx", 'test.xml', $expectedRealPathURI],
-        ];
     }
 
     #[DataProvider('provideIsPositionedOnStartingAndEndingNodeCases')]

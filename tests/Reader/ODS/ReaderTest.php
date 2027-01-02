@@ -567,6 +567,27 @@ final class ReaderTest extends TestCase
         self::assertSame($expectedRows, $allRows, 'Text formatted inline should be read');
     }
 
+    public function testReadShouldSupportNumberSignInThePath(): void
+    {
+        $filePath = (new TestUsingResource())->getGeneratedResourcePath('salaries #12.ods');
+        copy(TestUsingResource::getResourcePath('two_sheets_with_strings.ods'), $filePath);
+
+        $reader = new Reader();
+        $reader->open($filePath);
+
+        $firstValues = [];
+        foreach ($reader->getSheetIterator() as $sheet) {
+            foreach ($sheet->getRowIterator() as $row) {
+                $firstValues[] = $row->toArray()[0];
+
+                break;
+            }
+        }
+        $reader->close();
+
+        self::assertSame(['ods--sheet1--11', 'ods--sheet2--11'], $firstValues);
+    }
+
     /**
      * @return mixed[][] All the read rows the given file
      */
