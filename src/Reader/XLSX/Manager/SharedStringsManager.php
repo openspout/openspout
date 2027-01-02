@@ -175,9 +175,7 @@ final class SharedStringsManager
 
         // some software do not add the "uniqueCount" attribute but only use the "count" one
         // @see https://github.com/box/spout/issues/254
-        if (null === $uniqueCount) {
-            $uniqueCount = $xmlReader->getAttribute(self::XML_ATTRIBUTE_COUNT);
-        }
+        $uniqueCount ??= $xmlReader->getAttribute(self::XML_ATTRIBUTE_COUNT);
 
         return (null !== $uniqueCount) ? (int) $uniqueCount : null;
     }

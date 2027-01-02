@@ -2495,17 +2495,14 @@ final class WriterTest extends TestCase
         self::assertStringContainsString((string) $inlineData, $xmlContents, $message);
     }
 
-    /**
-     * @param mixed $inlineData
-     */
-    private function assertInlineDataWasNotWrittenToSheet(string $fileName, int $sheetIndex, $inlineData, string $message = ''): void
+    private function assertInlineDataWasNotWrittenToSheet(string $fileName, int $sheetIndex, string $inlineData, string $message = ''): void
     {
         $resourcePath = (new TestUsingResource())->getGeneratedResourcePath($fileName);
         $pathToSheetFile = $resourcePath.'#xl/worksheets/sheet'.$sheetIndex.'.xml';
         $xmlContents = file_get_contents('zip://'.$pathToSheetFile);
 
         self::assertNotFalse($xmlContents);
-        self::assertStringNotContainsString((string) $inlineData, $xmlContents, $message);
+        self::assertStringNotContainsString($inlineData, $xmlContents, $message);
     }
 
     private function assertSharedStringWasWritten(string $fileName, string $sharedString, string $message = ''): void

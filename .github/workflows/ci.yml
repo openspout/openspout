@@ -127,6 +127,26 @@ jobs:
 
       - run: "vendor/bin/phpstan analyse --no-progress --error-format=github"
 
+  rector:
+    name: "Rector"
+    runs-on: "ubuntu-latest"
+    strategy:
+      matrix:
+        php-version:
+          - "8.4"
+
+    steps:
+      - uses: "actions/checkout@v7"
+      - uses: "shivammathur/setup-php@v2"
+        with:
+          coverage: "none"
+          php-version: "${{ matrix.php-version }}"
+          extensions: "${{ env.EXTENSIONS }}"
+          ini-values: "${{ env.INI_VALUES }}"
+      - uses: "ramsey/composer-install@v4"
+
+      - run: "vendor/bin/rector process --dry-run --no-progress-bar"
+
   benchmarks:
     name: "Benchmarks"
     runs-on: "ubuntu-latest"

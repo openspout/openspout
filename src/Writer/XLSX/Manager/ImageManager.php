@@ -57,9 +57,7 @@ final class ImageManager
      */
     public function register(string $path): int
     {
-        if (!isset($this->pathToId[$path])) {
-            $this->pathToId[$path] = $this->nextId++;
-        }
+        $this->pathToId[$path] ??= $this->nextId++;
 
         return $this->pathToId[$path];
     }

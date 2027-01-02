@@ -91,7 +91,7 @@ final class XMLReaderTest extends TestCase
         $resourcePath = TestUsingResource::getResourcePath('attack_billion_laughs.xlsx');
 
         $xmlReader = new XMLReader();
-        if (false !== $xmlReader->openFileInZip($resourcePath, 'xl/sharedStrings.xml')) {
+        if ($xmlReader->openFileInZip($resourcePath, 'xl/sharedStrings.xml')) {
             @$xmlReader->next('sst');
         }
     }
@@ -195,9 +195,7 @@ final class XMLReaderTest extends TestCase
 
         // the depth of the ancestor is wrong on purpose, for the end of the document to be reached without any XML error
         $this->expectException(XMLProcessingException::class);
-        while ($xmlReader->readNextDescendantElement(-1)) {
-            continue;
-        }
+        while ($xmlReader->readNextDescendantElement(-1));
     }
 
     #[DataProvider('provideReadTextCases')]

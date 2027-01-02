@@ -476,9 +476,7 @@ final readonly class StyleManager extends CommonStyleManager
      */
     private function getBorderXMLContent(Border $border): string
     {
-        $borders = array_map(static function (BorderPart $borderPart) {
-            return BorderHelper::serializeBorderPart($borderPart);
-        }, $border->getParts());
+        $borders = array_map(BorderHelper::serializeBorderPart(...), $border->getParts());
 
         return \sprintf(' %s ', implode(' ', $borders));
     }

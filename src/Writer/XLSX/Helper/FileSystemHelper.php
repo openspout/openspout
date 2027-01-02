@@ -405,7 +405,7 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
             // create nodes for merge cells
             $mergeCells = array_filter(
                 $allMergeCells,
-                static fn (MergeCell $c) => $c->sheetIndex === $worksheet->getExternalSheet()->getIndex(),
+                static fn (MergeCell $c): bool => $c->sheetIndex === $worksheet->getExternalSheet()->getIndex(),
             );
             if ([] !== $mergeCells) {
                 $mergeCellString = '<mergeCells count="'.\count($mergeCells).'">';
@@ -425,7 +425,7 @@ final class FileSystemHelper implements FileSystemWithRootFolderHelperInterface
             // create nodes for data validations
             $validationRules = array_filter(
                 $allValidationRules,
-                static fn (ValidationRule $v) => $v->sheetIndex === $worksheet->getExternalSheet()->getIndex(),
+                static fn (ValidationRule $v): bool => $v->sheetIndex === $worksheet->getExternalSheet()->getIndex(),
             );
             if ([] !== $validationRules) {
                 $validationString = '<dataValidations count="'.\count($validationRules).'">';
